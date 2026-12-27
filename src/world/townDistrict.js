@@ -69,28 +69,137 @@ function createVendingDisplayTexture(isRed) {
   c.width = 128;
   c.height = 192;
   const ctx = c.getContext('2d');
-  ctx.fillStyle = isRed ? '#2c1414' : '#102234';
+  ctx.fillStyle = isRed ? '#2a1212' : '#122234';
   ctx.fillRect(0, 0, 128, 192);
-  ctx.fillStyle = '#eaf4ff';
+  // Crisp balanced showcase backing (not pure white so drinks stay sharp & colorful under HDR bloom!)
+  ctx.fillStyle = '#c8d6e4';
   ctx.fillRect(10, 14, 108, 108);
-  const colors = ['#d93829', '#2575c7', '#2fa35a', '#f2b824', '#f0f2f5', '#2a9cb5'];
+  const colors = ['#d92e22', '#1d6bc2', '#26964e', '#e5a41c', '#3c495a', '#1b8ea8'];
   for (let row = 0; row < 3; row++) {
     const ry = 22 + row * 34;
-    ctx.fillStyle = '#334150';
-    ctx.fillRect(12, ry + 22, 104, 5);
+    ctx.fillStyle = '#24303e';
+    ctx.fillRect(12, ry + 21, 104, 6);
     for (let col = 0; col < 6; col++) {
       ctx.fillStyle = colors[(row * 3 + col) % colors.length];
-      ctx.fillRect(16 + col * 16, ry, 10, 20);
-      ctx.fillStyle = col % 2 === 0 ? '#68d0ff' : '#ff6b57';
-      ctx.fillRect(17 + col * 16, ry + 23, 8, 3);
+      ctx.fillRect(15 + col * 16, ry, 11, 20);
+      // Drink can label highlight
+      ctx.fillStyle = 'rgba(255,255,255,0.65)';
+      ctx.fillRect(16 + col * 16, ry + 5, 9, 4);
+      // Glowing cold/hot button strip
+      ctx.fillStyle = col % 2 === 0 ? '#3bb8ff' : '#ff4c38';
+      ctx.fillRect(16 + col * 16, ry + 23, 9, 3);
     }
   }
-  ctx.fillStyle = isRed ? '#b62626' : '#f2f4f8';
+  ctx.fillStyle = isRed ? '#a82222' : '#d6dce4';
   ctx.fillRect(0, 126, 128, 66);
   ctx.fillStyle = '#15181e';
   ctx.fillRect(16, 144, 96, 28);
+  ctx.fillStyle = '#28303b';
+  ctx.fillRect(20, 148, 88, 20);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function createWornPaintTexture() {
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 256;
+  const ctx = c.getContext('2d');
+  const rng = createRng(3319);
+  ctx.fillStyle = '#d4d8df';
+  ctx.fillRect(0, 0, 128, 256);
+  // Subtle tire wear & asphalt aggregate chipping along edges
+  for (let i = 0; i < 420; i++) {
+    const x = rng() * 128;
+    const y = rng() * 256;
+    const edgeBias = Math.abs(x - 64) / 64;
+    ctx.fillStyle = `rgba(34, 38, 46, ${(0.08 + edgeBias * 0.28 + rng() * 0.22).toFixed(2)})`;
+    ctx.fillRect(x, y, 2 + rng() * 6, 2 + rng() * 8);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function createTenjiBlockTexture() {
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 128;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#c89e22';
+  ctx.fillRect(0, 0, 128, 128);
+  // Iconic Japanese yellow raised tactile Braille dots (tenji burokku)
+  ctx.strokeStyle = 'rgba(40,32,12,0.4)';
+  ctx.lineWidth = 3;
+  ctx.strokeRect(2, 2, 124, 124);
+  for (let r = 0; r < 5; r++) {
+    for (let col = 0; col < 5; col++) {
+      const cx = 16 + col * 24;
+      const cy = 16 + r * 24;
+      ctx.fillStyle = '#8a6b12';
+      ctx.beginPath();
+      ctx.arc(cx + 1.5, cy + 2, 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#e6be38';
+      ctx.beginPath();
+      ctx.arc(cx, cy, 5.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  return tex;
+}
+
+function createManholeTexture() {
+  const S = 128;
+  const c = document.createElement('canvas');
+  c.width = S;
+  c.height = S;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#2d3239';
+  ctx.fillRect(0, 0, S, S);
+  ctx.strokeStyle = '#535a64';
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.arc(64, 64, 58, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.lineWidth = 2.5;
+  for (const r of [16, 30, 44]) {
+    ctx.beginPath();
+    ctx.arc(64, 64, r, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    ctx.beginPath();
+    ctx.moveTo(64 + Math.cos(a) * 16, 64 + Math.sin(a) * 16);
+    ctx.lineTo(64 + Math.cos(a) * 56, 64 + Math.sin(a) * 56);
+    ctx.stroke();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function createStripedAwningTexture(hexA, hexB) {
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 64;
+  const ctx = c.getContext('2d');
+  for (let x = 0; x < 128; x += 16) {
+    ctx.fillStyle = (x / 16) % 2 === 0 ? hexA : hexB;
+    ctx.fillRect(x, 0, 16, 64);
+  }
+  ctx.fillStyle = 'rgba(0,0,0,0.22)';
+  ctx.fillRect(0, 52, 128, 12);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
   return tex;
 }
 
@@ -515,11 +624,35 @@ export function createTownDistrict(textures = {}, roadMaterial, lightPool = null
   });
   const roadMarkingMat = new THREE.MeshStandardMaterial({
     color: 0xd0d4dc,
-    roughness: 0.78,
-    metalness: 0.0,
+    map: createWornPaintTexture(),
+    roughness: 0.56,
+    metalness: 0.02,
     polygonOffset: true,
     polygonOffsetFactor: -2,
   });
+  const tenjiTex = createTenjiBlockTexture();
+  tenjiTex.repeat.set(4, 1);
+  const tenjiMat = new THREE.MeshStandardMaterial({
+    map: tenjiTex,
+    roughness: 0.72,
+    metalness: 0.02,
+  });
+  const manholeMat = new THREE.MeshStandardMaterial({
+    map: createManholeTexture(),
+    roughness: 0.44,
+    metalness: 0.72,
+  });
+  const soilMat = new THREE.MeshStandardMaterial({ color: 0x1e1712, roughness: 0.96 });
+  const hedgeMat = new THREE.MeshStandardMaterial({
+    color: 0x253e22,
+    map: textures.foliageBroadleaf?.map || null,
+    roughness: 0.90,
+  });
+  const awningMats = [
+    new THREE.MeshStandardMaterial({ map: createStripedAwningTexture('#9c2924', '#e8e2d5'), roughness: 0.85, side: THREE.DoubleSide }),
+    new THREE.MeshStandardMaterial({ map: createStripedAwningTexture('#1d4b3a', '#e6e4da'), roughness: 0.85, side: THREE.DoubleSide }),
+    new THREE.MeshStandardMaterial({ map: createStripedAwningTexture('#243b64', '#e4e8ef'), roughness: 0.85, side: THREE.DoubleSide }),
+  ];
 
   // Emissive night-controlled materials
   const winWarmMat = new THREE.MeshStandardMaterial({
@@ -609,21 +742,22 @@ export function createTownDistrict(textures = {}, roadMaterial, lightPool = null
     });
   });
 
+  // Balanced vending machine glow so every drink can & glowing button stays crisp (never blown-out white!)
   const vendBlueTex = createVendingDisplayTexture(false);
   const vendRedTex = createVendingDisplayTexture(true);
   const vendBlueMat = new THREE.MeshStandardMaterial({
     map: vendBlueTex,
-    emissive: new THREE.Color(0xdcf2ff),
+    emissive: new THREE.Color(0xcde8ff),
     emissiveMap: vendBlueTex,
-    emissiveIntensity: 1.8,
-    roughness: 0.25,
+    emissiveIntensity: 0.78,
+    roughness: 0.22,
   });
   const vendRedMat = new THREE.MeshStandardMaterial({
     map: vendRedTex,
-    emissive: new THREE.Color(0xffe8da),
+    emissive: new THREE.Color(0xffdfd0),
     emissiveMap: vendRedTex,
-    emissiveIntensity: 1.7,
-    roughness: 0.25,
+    emissiveIntensity: 0.75,
+    roughness: 0.22,
   });
 
   // Rich detailed Japanese skyline apartment/office facade material (NOT flat grey boxes!)
@@ -696,19 +830,65 @@ export function createTownDistrict(textures = {}, roadMaterial, lightPool = null
   addRoadStrip(WEST_LANE_X, -26.5, 5.4, 68.0, 0.020);
   addRoadStrip(EAST_AVE_X, -24.5, 7.6, 72.0, 0.020);
 
-  // Sidewalk curb aprons lining the town cross streets for crisp street-to-building transitions
+  // Sidewalk curb aprons + iconic Japanese yellow Braille tenji blocks at crosswalks + cast-iron manholes!
   const addCurb = (x, z, w, l) => {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(w, 0.09, l), sidewalkMat);
-    m.position.set(x, 0.02, z);
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, 0.11, l), sidewalkMat);
+    m.position.set(x, 0.035, z);
     m.receiveShadow = true;
     staticGroup.add(m);
   };
-  addCurb(-21, CROSS_SOUTH_Z + 3.55, 29, 0.72);
-  addCurb(21, CROSS_SOUTH_Z + 3.55, 29, 0.72);
-  addCurb(-21, CROSS_SOUTH_Z - 3.55, 29, 0.72);
-  addCurb(21, CROSS_SOUTH_Z - 3.55, 29, 0.72);
-  addCurb(-18, CROSS_NORTH_Z + 3.85, 34, 0.75);
-  addCurb(24, CROSS_NORTH_Z + 3.85, 24, 0.75);
+  addCurb(-21, CROSS_SOUTH_Z + 3.55, 29, 0.85);
+  addCurb(21, CROSS_SOUTH_Z + 3.55, 29, 0.85);
+  addCurb(-21, CROSS_SOUTH_Z - 3.55, 29, 0.85);
+  addCurb(21, CROSS_SOUTH_Z - 3.55, 29, 0.85);
+  addCurb(-18, CROSS_NORTH_Z + 3.85, 34, 0.85);
+  addCurb(24, CROSS_NORTH_Z + 3.85, 24, 0.85);
+
+  // Iconic yellow tactile Braille sidewalk tiles (tenji burokku) at crosswalk approaches!
+  const addTenjiStrip = (x, z, len, rotY = 0) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(len, 0.015, 0.34), tenjiMat);
+    m.position.set(x, 0.095, z);
+    m.rotation.y = rotY;
+    staticGroup.add(m);
+  };
+  addTenjiStrip(-4.8, CROSS_SOUTH_Z + 3.32, 2.4, 0);
+  addTenjiStrip(5.0, CROSS_SOUTH_Z + 3.32, 2.4, 0);
+  addTenjiStrip(-4.8, CROSS_SOUTH_Z - 3.32, 2.4, 0);
+  addTenjiStrip(5.0, CROSS_SOUTH_Z - 3.32, 2.4, 0);
+  addTenjiStrip(EAST_AVE_X - 4.4, CROSS_SOUTH_Z + 3.32, 2.6, 0);
+  addTenjiStrip(EAST_AVE_X - 4.4, CROSS_SOUTH_Z - 3.32, 2.6, 0);
+
+  // Circular cast-iron Japanese manhole covers (manhoru) along the streets
+  const manholeGeo = new THREE.CylinderGeometry(0.36, 0.36, 0.016, 16);
+  for (const [mx, mz] of [
+    [0.2, CROSS_SOUTH_Z + 0.1],
+    [-16.0, CROSS_SOUTH_Z - 0.8],
+    [18.5, CROSS_SOUTH_Z + 0.6],
+    [EAST_AVE_X - 1.2, -32.0],
+    [EAST_AVE_X + 1.1, -48.0],
+    [-8.5, CROSS_NORTH_Z + 0.5],
+    [14.0, CROSS_NORTH_Z - 0.6],
+    [WEST_LANE_X + 0.2, -36.0],
+  ]) {
+    const mh = new THREE.Mesh(manholeGeo, manholeMat);
+    mh.position.set(mx, 0.028, mz);
+    roadGroup.add(mh);
+  }
+
+  // Crisp white stop lines (teishisen) ahead of crosswalks
+  const stopLineGeo = new THREE.PlaneGeometry(0.32, 2.8);
+  stopLineGeo.rotateX(-Math.PI * 0.5);
+  for (const [sx, sz, rot] of [
+    [-5.4, CROSS_SOUTH_Z + 1.4, 0],
+    [5.8, CROSS_SOUTH_Z - 1.4, 0],
+    [EAST_AVE_X - 6.8, CROSS_SOUTH_Z + 1.4, 0],
+    [EAST_AVE_X - 1.6, CROSS_SOUTH_Z - 6.0, Math.PI * 0.5],
+  ]) {
+    const sl = new THREE.Mesh(stopLineGeo, roadMarkingMat);
+    sl.position.set(sx, 0.031, sz);
+    sl.rotation.y = rot;
+    roadGroup.add(sl);
+  }
 
   const townBaseGeo = new THREE.PlaneGeometry(360, 360);
   townBaseGeo.rotateX(-Math.PI * 0.5);
@@ -947,30 +1127,49 @@ export function createTownDistrict(textures = {}, roadMaterial, lightPool = null
     }
   }
 
-  // Lush multi-tiered tree (Pine, Broadleaf, or Blooming Pink Sakura!)
-  function addTownTree(x, z, scale = 1.0, style = 'broadleaf') {
+  // Lush sculpted organic multi-branch tree planted inside a grounded stone/soil planter pit (uekomi)!
+  function addTownTree(x, z, scale = 1.0, style = 'broadleaf', withPlanter = true) {
     const g = new THREE.Group();
     g.position.set(x, 0, z);
-    const trunkH = 3.3 * scale;
-    const trunk = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.08 * scale, 0.18 * scale, trunkH, 7),
-      darkWoodMat
-    );
-    trunk.position.y = trunkH * 0.5;
+
+    // Grounded stone curb tree pit + dark damp soil (no bare cylinder sticking out of concrete!)
+    if (withPlanter) {
+      const pit = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.16, 1.18), stoneShrineMat);
+      pit.position.y = 0.08;
+      pit.receiveShadow = true;
+      g.add(pit);
+      const soil = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.17, 0.98), soilMat);
+      soil.position.y = 0.085;
+      g.add(soil);
+    }
+
+    const trunkH = 3.4 * scale;
+    const leanX = (rng() - 0.5) * 0.55 * scale;
+    const leanZ = (rng() - 0.5) * 0.55 * scale;
+    const trunkCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, 0.05, 0),
+      new THREE.Vector3(leanX * 0.35, trunkH * 0.36, leanZ * 0.35),
+      new THREE.Vector3(leanX * 0.85, trunkH * 0.72, leanZ * 0.72),
+      new THREE.Vector3(leanX, trunkH, leanZ),
+    ]);
+    const trunkGeo = new THREE.TubeGeometry(trunkCurve, 10, 0.14 * scale, 7, false);
+    const tAttr = trunkGeo.attributes.position;
+    for (let i = 0; i < tAttr.count; i++) {
+      const vy = tAttr.getY(i);
+      const frac = THREE.MathUtils.clamp(vy / trunkH, 0, 1);
+      const cPt = trunkCurve.getPointAt(frac);
+      const taper = 1.15 - frac * 0.72;
+      tAttr.setXYZ(
+        i,
+        cPt.x + (tAttr.getX(i) - cPt.x) * taper,
+        vy,
+        cPt.z + (tAttr.getZ(i) - cPt.z) * taper
+      );
+    }
+    trunkGeo.computeVertexNormals();
+    const trunk = new THREE.Mesh(trunkGeo, darkWoodMat);
     trunk.castShadow = true;
     g.add(trunk);
-
-    // 3 organic angled boughs
-    for (let b = 0; b < 3; b++) {
-      const ang = (b / 3) * Math.PI * 2 + rng() * 0.5;
-      const bough = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.04 * scale, 0.075 * scale, 1.45 * scale, 5),
-        darkWoodMat
-      );
-      bough.position.set(Math.cos(ang) * 0.45 * scale, trunkH * 0.78, Math.sin(ang) * 0.45 * scale);
-      bough.rotation.set(Math.sin(ang) * 0.65, 0, -Math.cos(ang) * 0.65);
-      g.add(bough);
-    }
 
     const leafMat =
       style === 'sakura'
@@ -978,18 +1177,111 @@ export function createTownDistrict(textures = {}, roadMaterial, lightPool = null
         : style === 'pine'
           ? pineLeafMat
           : broadLeafMat;
-    const cardGeo = new THREE.PlaneGeometry(2.05 * scale, 1.95 * scale);
-    const count = style === 'sakura' ? 12 : 10;
-    for (let i = 0; i < count; i++) {
-      const card = new THREE.Mesh(cardGeo, leafMat);
-      const ang = (i / count) * Math.PI * 2 + rng() * 0.4;
-      const rad = (0.35 + rng() * 0.85) * scale;
-      card.position.set(
-        Math.cos(ang) * rad,
-        trunkH * (0.72 + rng() * 0.52),
-        Math.sin(ang) * rad
+    const cardGeo = new THREE.PlaneGeometry(1.0, 1.0);
+
+    // 4 curved organic boughs with dense enveloping foliage clouds
+    for (let b = 0; b < 4; b++) {
+      const ang = (b / 4) * Math.PI * 2 + rng() * 0.55;
+      const attach = trunkCurve.getPointAt(0.58 + b * 0.09);
+      const reach = (1.15 + rng() * 0.45) * scale;
+      const lift = (0.65 + rng() * 0.55) * scale;
+      const mid = new THREE.Vector3(
+        attach.x + Math.cos(ang) * reach * 0.55,
+        attach.y + lift * 0.55,
+        attach.z + Math.sin(ang) * reach * 0.55
       );
-      card.rotation.set((rng() - 0.5) * 0.75, ang, (rng() - 0.5) * 0.48);
+      const tip = new THREE.Vector3(
+        attach.x + Math.cos(ang) * reach,
+        attach.y + lift,
+        attach.z + Math.sin(ang) * reach
+      );
+      const bCurve = new THREE.CatmullRomCurve3([attach, mid, tip]);
+      const bGeo = new THREE.TubeGeometry(bCurve, 6, 0.045 * scale, 5, false);
+      const bough = new THREE.Mesh(bGeo, darkWoodMat);
+      g.add(bough);
+
+      const padCards = style === 'sakura' ? 5 : 4;
+      for (let c = 0; c < padCards; c++) {
+        const card = new THREE.Mesh(cardGeo, leafMat);
+        const sCard = (style === 'sakura' ? 1.55 : 1.45) * scale * (0.76 + rng() * 0.40);
+        card.scale.set(sCard, sCard * 0.92, 1);
+        card.position.set(
+          tip.x + (rng() - 0.5) * 0.95 * scale,
+          tip.y + (rng() - 0.35) * 0.72 * scale,
+          tip.z + (rng() - 0.5) * 0.95 * scale
+        );
+        card.rotation.set((rng() - 0.5) * 0.85, rng() * Math.PI * 2, (rng() - 0.5) * 0.5);
+        g.add(card);
+      }
+    }
+
+    // Lush upper crown cluster
+    const topPt = trunkCurve.getPointAt(0.98);
+    for (let c = 0; c < 6; c++) {
+      const card = new THREE.Mesh(cardGeo, leafMat);
+      const sCard = 1.65 * scale * (0.78 + rng() * 0.42);
+      card.scale.set(sCard, sCard * 0.9, 1);
+      card.position.set(
+        topPt.x + (rng() - 0.5) * 1.15 * scale,
+        topPt.y + (rng() - 0.25) * 0.85 * scale,
+        topPt.z + (rng() - 0.5) * 1.15 * scale
+      );
+      card.rotation.set((rng() - 0.5) * 0.8, rng() * Math.PI * 2, (rng() - 0.5) * 0.5);
+      g.add(card);
+    }
+
+    staticGroup.add(g);
+  }
+
+  // Sculpted Japanese Shrubs, Azalea Bushes (tsutsuji) & Trimmed Hedges (ikegaki)
+  function addBushCluster(x, z, count = 4, spread = 1.2, hasBlossoms = false) {
+    const g = new THREE.Group();
+    g.position.set(x, 0, z);
+    const bushGeo = new THREE.DodecahedronGeometry(0.42, 1);
+    for (let i = 0; i < count; i++) {
+      const sx = (rng() - 0.5) * spread;
+      const sz = (rng() - 0.5) * spread;
+      const sc = 0.65 + rng() * 0.55;
+      const m = new THREE.Mesh(bushGeo, hedgeMat);
+      m.scale.set(sc * 1.25, sc * 0.82, sc * 1.15);
+      m.position.set(sx, sc * 0.28, sz);
+      m.rotation.set(rng() * 0.4, rng() * Math.PI, rng() * 0.4);
+      m.castShadow = true;
+      m.receiveShadow = true;
+      g.add(m);
+
+      // Soft leafy alpha-cutout fringe cards so shrubs look fluffy and organic, never polygonal!
+      for (let c = 0; c < 3; c++) {
+        const card = new THREE.Mesh(
+          new THREE.PlaneGeometry(0.85 * sc, 0.72 * sc),
+          hasBlossoms && c === 0 ? sakuraLeafMat : broadLeafMat
+        );
+        card.position.set(sx + (rng() - 0.5) * 0.32, sc * 0.44, sz + (rng() - 0.5) * 0.32);
+        card.rotation.set((rng() - 0.5) * 0.5, (c / 3) * Math.PI + rng() * 0.5, (rng() - 0.5) * 0.3);
+        g.add(card);
+      }
+    }
+    staticGroup.add(g);
+  }
+
+  function addTrimmedHedge(x, z, lenX, lenZ, height = 0.78) {
+    const g = new THREE.Group();
+    g.position.set(x, 0, z);
+    // Stone curb base + trimmed leafy hedge body + organic top leaf cards
+    const curb = new THREE.Mesh(new THREE.BoxGeometry(lenX + 0.14, 0.16, lenZ + 0.14), stoneShrineMat);
+    curb.position.y = 0.08;
+    g.add(curb);
+    const body = new THREE.Mesh(new THREE.BoxGeometry(lenX, height, lenZ), hedgeMat);
+    body.position.y = 0.16 + height * 0.5;
+    body.castShadow = true;
+    body.receiveShadow = true;
+    g.add(body);
+    const steps = Math.max(2, Math.round(Math.max(lenX, lenZ) / 0.9));
+    for (let i = 0; i < steps; i++) {
+      const t = (i + 0.5) / steps - 0.5;
+      const card = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 0.75), broadLeafMat);
+      card.position.set(lenX >= lenZ ? t * lenX : 0, 0.16 + height * 0.82, lenZ > lenX ? t * lenZ : 0);
+      card.rotation.set((rng() - 0.5) * 0.4, rng() * Math.PI, (rng() - 0.5) * 0.3);
       g.add(card);
     }
     staticGroup.add(g);
@@ -1008,25 +1300,26 @@ export function createTownDistrict(textures = {}, roadMaterial, lightPool = null
     g.position.set(cx, 0, cz);
     g.rotation.y = yaw;
 
+    const isShowaBiru = isShop && rng() < 0.34; // 3-story narrow Showa commercial building (flat parapet roof!)
     const h1 = 2.85;
-    const h2 = Math.max(2.1, h - h1);
+    const h2 = isShowaBiru ? 5.2 + rng() * 1.4 : Math.max(2.1, h - h1);
+    const totalH = h1 + h2;
     const lowerMat =
       isShop && rng() < 0.52
-        ? wallMats[5 + Math.floor(rng() * 2)] // Glazed Japanese ceramic tile shopfront!
+        ? wallMats[5 + Math.floor(rng() * 2)]
         : wallMats[Math.floor(rng() * 3)];
-    const upperMat =
-      rng() < 0.50
+    const upperMat = isShowaBiru
+      ? wallMats[5 + Math.floor(rng() * 2)]
+      : rng() < 0.50
         ? wallMats[3 + Math.floor(rng() * 2)]
-        : rng() < 0.35
-          ? wallMats[5 + Math.floor(rng() * 2)]
-          : wallMats[Math.floor(rng() * 3)];
+        : wallMats[Math.floor(rng() * 3)];
 
     // Concrete foundation plinth
     const plinth = new THREE.Mesh(new THREE.BoxGeometry(w + 0.08, 0.36, d + 0.08), concreteMat);
     plinth.position.y = 0.14;
     g.add(plinth);
 
-    // Ground floor & 2nd floor volumes
+    // Ground floor & upper volume
     const floor1 = new THREE.Mesh(new THREE.BoxGeometry(w, h1, d), lowerMat);
     floor1.position.y = 0.24 + h1 * 0.5;
     floor1.castShadow = true;
@@ -1039,64 +1332,126 @@ export function createTownDistrict(textures = {}, roadMaterial, lightPool = null
     floor2.receiveShadow = true;
     g.add(floor2);
 
-    // Dark timber belt course wrapping front AND side walls + corner pilasters (breaks up flat side walls!)
+    // Dark timber belt course wrapping front AND side walls + corner pilasters
     const belt = new THREE.Mesh(new THREE.BoxGeometry(w + 0.14, 0.14, d + 0.10), darkWoodMat);
     belt.position.set(0, 0.24 + h1, 0);
     g.add(belt);
     for (const sx of [-1, 1]) {
       for (const sz of [-1, 1]) {
-        const pilaster = new THREE.Mesh(new THREE.BoxGeometry(0.12, h + 0.2, 0.12), darkWoodMat);
-        pilaster.position.set(sx * (w * 0.5 - 0.01), h * 0.5 + 0.1, sz * (d * 0.5 - 0.01));
+        const pilaster = new THREE.Mesh(new THREE.BoxGeometry(0.12, totalH + 0.2, 0.12), darkWoodMat);
+        pilaster.position.set(sx * (w * 0.5 - 0.01), totalH * 0.5 + 0.1, sz * (d * 0.5 - 0.01));
         g.add(pilaster);
       }
-      // Side-wall architectural details: framed 2nd-floor window cleanly proud of floor2 wall
       const sideFrame = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.06, 1.28), darkWoodMat);
-      sideFrame.position.set(sx * (w * 0.5 - 0.035), 0.24 + h1 + h2 * 0.50, 0.4);
+      sideFrame.position.set(sx * (w * 0.5 - 0.035), 0.24 + h1 + 1.3, 0.4);
       g.add(sideFrame);
-
       const sideWin = new THREE.Mesh(
         new THREE.PlaneGeometry(1.14, 0.92),
         rng() < 0.38 ? winSoftMat : winDarkMat
       );
-      sideWin.position.set(sx * (w * 0.5 + 0.002), 0.24 + h1 + h2 * 0.50, 0.4);
+      sideWin.position.set(sx * (w * 0.5 + 0.002), 0.24 + h1 + 1.3, 0.4);
       sideWin.rotation.y = sx * Math.PI * 0.5;
       g.add(sideWin);
     }
 
-    // Detailed Kawara gabled roof + ridge + rain gutter
-    const ridgeH = 1.25 + rng() * 0.55;
-    const halfD = (d + 0.85) * 0.5;
-    const slopeLen = Math.hypot(halfD, ridgeH);
-    const angle = Math.atan2(ridgeH, halfD);
-    const panelGeo = new THREE.BoxGeometry(w + 0.72, 0.14, slopeLen);
-    for (const sgn of [-1, 1]) {
-      const slope = new THREE.Mesh(panelGeo, roofMat);
-      slope.position.set(0, 0.24 + h + ridgeH * 0.5, sgn * halfD * 0.5);
-      slope.rotation.x = sgn * angle;
-      slope.castShadow = true;
-      g.add(slope);
+    if (isShowaBiru) {
+      // Showa 3-story narrow commercial building: parapet wall, rooftop water tank/AC, 3rd floor window!
+      const parapet = new THREE.Mesh(new THREE.BoxGeometry(w + 0.12, 0.58, d + 0.12), concreteMat);
+      parapet.position.set(0, 0.24 + totalH + 0.26, -0.04);
+      g.add(parapet);
+      const roofUnit = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.95, 1.2), acMetalMat);
+      roofUnit.position.set(w * 0.2, 0.24 + totalH + 0.8, -0.6);
+      g.add(roofUnit);
+      // 3rd floor horizontal ribbon window
+      const f3Win = new THREE.Mesh(
+        new THREE.PlaneGeometry(Math.min(w * 0.68, 3.2), 1.18),
+        rng() < 0.5 ? winSoftMat : winDarkMat
+      );
+      f3Win.position.set(0, 0.24 + h1 + h2 * 0.76, d * 0.5 - 0.03);
+      g.add(f3Win);
+    } else {
+      // Enclosed Kawara gabled roof (with solid triangular gable wall filler — ZERO hollow black gaps!)
+      const gableFacing = rng() < 0.36;
+      const ridgeH = 1.25 + rng() * 0.55;
+      const rw = w + 0.72;
+      const rd = d + 0.85;
+      const roofBaseY = 0.24 + totalH;
+
+      if (!gableFacing) {
+        const halfD = rd * 0.5;
+        const slopeLen = Math.hypot(halfD, ridgeH);
+        const angle = Math.atan2(ridgeH, halfD);
+        const panelGeo = new THREE.BoxGeometry(rw, 0.14, slopeLen);
+        for (const sgn of [-1, 1]) {
+          const slope = new THREE.Mesh(panelGeo, roofMat);
+          slope.position.set(0, roofBaseY + ridgeH * 0.5, sgn * halfD * 0.5);
+          slope.rotation.x = sgn * angle;
+          slope.castShadow = true;
+          g.add(slope);
+        }
+        // Solid triangular gable filler closing left & right ends cleanly!
+        const gShape = new THREE.Shape();
+        gShape.moveTo(-(d - 0.15) * 0.5, 0);
+        gShape.lineTo((d - 0.15) * 0.5, 0);
+        gShape.lineTo(0, ridgeH - 0.02);
+        gShape.closePath();
+        const gableFill = new THREE.ExtrudeGeometry(gShape, { depth: w - 0.14, bevelEnabled: false });
+        gableFill.rotateY(Math.PI * 0.5);
+        gableFill.translate(-(w - 0.14) * 0.5, roofBaseY, -0.05);
+        g.add(new THREE.Mesh(gableFill, darkWoodMat));
+
+        const ridge = new THREE.Mesh(new THREE.BoxGeometry(rw + 0.12, 0.24, 0.24), darkMetalMat);
+        ridge.position.set(0, roofBaseY + ridgeH + 0.05, 0);
+        g.add(ridge);
+      } else {
+        // Gable end facing the street (classic tsumairi silhouette!)
+        const halfW = rw * 0.5;
+        const slopeLen = Math.hypot(halfW, ridgeH);
+        const angle = Math.atan2(ridgeH, halfW);
+        const panelGeo = new THREE.BoxGeometry(slopeLen, 0.14, rd);
+        for (const sgn of [-1, 1]) {
+          const slope = new THREE.Mesh(panelGeo, roofMat);
+          slope.position.set(sgn * halfW * 0.5, roofBaseY + ridgeH * 0.5, 0);
+          slope.rotation.z = -sgn * angle;
+          slope.castShadow = true;
+          g.add(slope);
+        }
+        const gShape = new THREE.Shape();
+        gShape.moveTo(-(w - 0.12) * 0.5, 0);
+        gShape.lineTo((w - 0.12) * 0.5, 0);
+        gShape.lineTo(0, ridgeH - 0.02);
+        gShape.closePath();
+        const gableFill = new THREE.ExtrudeGeometry(gShape, { depth: d - 0.16, bevelEnabled: false });
+        gableFill.translate(0, roofBaseY, -(d - 0.16) * 0.5 - 0.05);
+        g.add(new THREE.Mesh(gableFill, upperMat));
+
+        const ridge = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.24, rd + 0.14), darkMetalMat);
+        ridge.position.set(0, roofBaseY + ridgeH + 0.05, 0);
+        g.add(ridge);
+      }
     }
-    const ridge = new THREE.Mesh(new THREE.BoxGeometry(w + 0.82, 0.24, 0.24), darkMetalMat);
-    ridge.position.set(0, 0.24 + h + ridgeH + 0.05, 0);
-    g.add(ridge);
 
-    const roofGutter = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, w + 0.72, 6), darkMetalMat);
-    roofGutter.rotation.z = Math.PI * 0.5;
-    roofGutter.position.set(0, 0.20 + h, halfD + 0.04);
-    g.add(roofGutter);
-
-    // Vertical rain downspout (tate-doi) on one corner
+    // Vertical rain downspout (tate-doi)
     const dsSide = rng() < 0.5 ? -1 : 1;
-    const downspout = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, h + 0.2, 6), darkMetalMat);
-    downspout.position.set(dsSide * (w * 0.46), (h + 0.2) * 0.5, d * 0.5 + 0.07);
+    const downspout = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, totalH + 0.2, 6), darkMetalMat);
+    downspout.position.set(dsSide * (w * 0.46), (totalH + 0.2) * 0.5, d * 0.5 + 0.07);
     g.add(downspout);
 
-    // Front (+Z) hisashi awning eave
-    const eave = new THREE.Mesh(new THREE.BoxGeometry(w + 0.26, 0.09, 0.82), darkWoodMat);
-    eave.position.set(0, 2.86, d * 0.5 + 0.36);
-    eave.rotation.x = 0.22;
-    eave.castShadow = true;
-    g.add(eave);
+    // Front (+Z) striped Japanese shop canopy (tento) OR traditional wooden hisashi eave!
+    if (isShop && rng() < 0.48) {
+      const awningMat = awningMats[Math.floor(rng() * awningMats.length)];
+      const canopy = new THREE.Mesh(new THREE.BoxGeometry(w * 0.84, 0.06, 1.05), awningMat);
+      canopy.position.set(0, 2.74, d * 0.5 + 0.48);
+      canopy.rotation.x = 0.34;
+      canopy.castShadow = true;
+      g.add(canopy);
+    } else {
+      const eave = new THREE.Mesh(new THREE.BoxGeometry(w + 0.26, 0.09, 0.82), darkWoodMat);
+      eave.position.set(0, 2.86, d * 0.5 + 0.36);
+      eave.rotation.x = 0.22;
+      eave.castShadow = true;
+      g.add(eave);
+    }
 
     // Ground-floor 3D framed storefront/door + wooden koushi lattice
     const gfW = Math.min(w * 0.68, isShop ? 3.8 : 2.2);
@@ -1287,7 +1642,7 @@ export function createTownDistrict(textures = {}, roadMaterial, lightPool = null
       }
     }
 
-    // Gabled kawara roof on Izakaya instead of flat slab
+    // Gabled kawara roof on Izakaya with SOLID triangular gable end filler (zero hollow black gaps!)
     const izaSlopeLen = Math.hypot((d + 0.9) * 0.5, 1.35);
     const izaAng = Math.atan2(1.35, (d + 0.9) * 0.5);
     const izaSlopeGeo = new THREE.BoxGeometry(w + 0.85, 0.15, izaSlopeLen);
@@ -1297,6 +1652,16 @@ export function createTownDistrict(textures = {}, roadMaterial, lightPool = null
       sl.rotation.x = sgn * izaAng;
       ig.add(sl);
     }
+    const izaGableShape = new THREE.Shape();
+    izaGableShape.moveTo(-d * 0.5, 0);
+    izaGableShape.lineTo(d * 0.5, 0);
+    izaGableShape.lineTo(0, 1.34);
+    izaGableShape.closePath();
+    const izaGableGeo = new THREE.ExtrudeGeometry(izaGableShape, { depth: w, bevelEnabled: false });
+    izaGableGeo.rotateY(Math.PI * 0.5);
+    izaGableGeo.translate(-w * 0.5, h, 0);
+    ig.add(new THREE.Mesh(izaGableGeo, darkWoodMat));
+
     const izaRidge = new THREE.Mesh(new THREE.BoxGeometry(w + 0.95, 0.24, 0.26), darkMetalMat);
     izaRidge.position.set(0, h + 1.38, 0);
     ig.add(izaRidge);
@@ -1568,7 +1933,7 @@ export function createTownDistrict(textures = {}, roadMaterial, lightPool = null
       });
     }
 
-    // Blooming Pink Sakura & Pine Trees lining the canal banks!
+    // Blooming Pink Sakura & Pine Trees + lush canal-bank bushes softening the stone embankment!
     const canalTrees = [
       { x: -42, style: 'sakura' },
       { x: -33, style: 'broadleaf' },
@@ -1581,8 +1946,14 @@ export function createTownDistrict(textures = {}, roadMaterial, lightPool = null
       { x: 48, style: 'pine' },
     ];
     for (const ct of canalTrees) {
-      addTownTree(ct.x, CANAL_Z - 4.9, 1.25 + rng() * 0.35, ct.style);
+      addTownTree(ct.x, CANAL_Z - 4.9, 1.25 + rng() * 0.35, ct.style, false);
+      addBushCluster(ct.x + 2.2, CANAL_Z - 4.2, 4, 2.0, ct.style === 'sakura');
     }
+    // Low roadside hedges & azalea shrubs along Canal Boulevard south railing
+    addTrimmedHedge(-27, CANAL_Z + 4.35, 7.5, 0.65, 0.62);
+    addTrimmedHedge(14, CANAL_Z + 4.35, 8.5, 0.65, 0.62);
+    addBushCluster(BRIDGE_X - 3.8, CANAL_Z + 4.3, 4, 1.5, true);
+    addBushCluster(BRIDGE_X + 3.8, CANAL_Z + 4.3, 4, 1.5, true);
   }
 
   // =========================================================================
@@ -1684,7 +2055,7 @@ export function createTownDistrict(textures = {}, roadMaterial, lightPool = null
       });
     }
 
-    // Sacred shrine sakura & cedar/pine grove
+    // Sacred shrine sakura & cedar/pine grove + trimmed hedges & azalea bushes flanking Torii!
     for (const [tx, tz, st] of [
       [-26, -73, 'sakura'],
       [-25, -81, 'pine'],
@@ -1694,8 +2065,14 @@ export function createTownDistrict(textures = {}, roadMaterial, lightPool = null
       [-2, -80, 'pine'],
       [-2, -73, 'sakura'],
     ]) {
-      addTownTree(tx, tz, 1.4 + rng() * 0.4, st);
+      addTownTree(tx, tz, 1.4 + rng() * 0.4, st, false);
     }
+    addTrimmedHedge(BRIDGE_X - 7.4, -71.2, 6.2, 0.78, 0.85);
+    addTrimmedHedge(BRIDGE_X + 7.4, -71.2, 6.2, 0.78, 0.85);
+    addBushCluster(BRIDGE_X - 5.2, -76.5, 5, 2.2, true);
+    addBushCluster(BRIDGE_X + 5.2, -76.5, 5, 2.2, true);
+    addBushCluster(BRIDGE_X - 6.8, -82.5, 4, 2.0, false);
+    addBushCluster(BRIDGE_X + 6.8, -82.5, 4, 2.0, false);
   }
 
   // =========================================================================
@@ -1724,9 +2101,23 @@ export function createTownDistrict(textures = {}, roadMaterial, lightPool = null
     }
 
     addTownStreetlamp(49.5, -34.2, Math.PI, 0xffb262, 15);
-    addTownTree(54.2, -39.2, 1.35, 'sakura');
-    addTownTree(54.5, -28.8, 1.25, 'sakura');
-    addTownTree(46.8, -39.5, 1.15, 'broadleaf');
+    addTownTree(54.2, -39.2, 1.35, 'sakura', true);
+    addTownTree(54.5, -28.8, 1.25, 'sakura', true);
+    addTownTree(46.8, -39.5, 1.15, 'broadleaf', true);
+
+    // Park border hedges, flowering azalea clusters & street-corner greenery across town!
+    addTrimmedHedge(50.2, -41.4, 11.5, 0.72, 0.78);
+    addTrimmedHedge(50.2, -27.0, 11.5, 0.72, 0.78);
+    addBushCluster(55.4, -34.2, 5, 2.4, true);
+    addBushCluster(46.2, -28.5, 4, 1.6, true);
+
+    // Street-corner planter trees & low shrubs along Shotengai & East Avenue
+    addTownTree(-18.2, CROSS_SOUTH_Z + 3.85, 0.95, 'sakura', true);
+    addTownTree(19.0, CROSS_SOUTH_Z - 3.85, 0.98, 'broadleaf', true);
+    addTownTree(EAST_AVE_X - 4.4, -12.0, 1.02, 'sakura', true);
+    addTownTree(EAST_AVE_X + 4.5, -47.0, 1.05, 'broadleaf', true);
+    addBushCluster(-15.5, CROSS_SOUTH_Z + 3.8, 3, 1.2, true);
+    addBushCluster(16.8, CROSS_SOUTH_Z + 3.8, 3, 1.2, false);
   }
 
   // =========================================================================
@@ -1833,8 +2224,8 @@ export function createTownDistrict(textures = {}, roadMaterial, lightPool = null
     redLanternMat.emissiveIntensity = 0.18 + 4.8 * f;
     stoneLanternGlowMat.emissiveIntensity = 0.12 + 5.2 * f;
     streetBulbMat.emissiveIntensity = 12.0 * f;
-    vendBlueMat.emissiveIntensity = 0.35 + 1.75 * f;
-    vendRedMat.emissiveIntensity = 0.35 + 1.65 * f;
+    vendBlueMat.emissiveIntensity = 0.22 + 0.65 * f;
+    vendRedMat.emissiveIntensity = 0.22 + 0.62 * f;
     skylineTowerMat.emissiveIntensity = 1.8 * Math.max(0, f - 0.12);
     beaconRedMat.emissiveIntensity = 1.6 + 8.0 * f;
     for (const sm of shopSignMats) {

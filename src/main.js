@@ -175,8 +175,8 @@ async function init() {
   await new Promise((r) => requestAnimationFrame(r));
   const skyEnv = createSkyAndEnvironment(renderer, scene, currentTimeKey);
 
-  // Dynamic GPU-friendly LightPool: only 6 active PointLights ever shaded per pixel across the whole town!
-  const lightPool = createLightPool(scene, 6);
+  // Dynamic GPU-friendly LightPool: 8 active PointLights smoothly covering nearby lamps, shops & moving cars!
+  const lightPool = createLightPool(scene, 8);
 
   const planarReflection = createPlanarReflection(renderer, {
     clipBias: 0.004,
