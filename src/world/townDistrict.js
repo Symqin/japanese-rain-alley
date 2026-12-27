@@ -1817,8 +1817,11 @@ export function createTownDistrict(textures = {}, roadMaterial, lightPool = null
     staticGroup.add(radioTower);
   }
 
+  let lastNightFactor = 1.0;
+
   function setNightFactor(nightFactor, timeKey = 'senja') {
     const f = Math.max(0, nightFactor);
+    lastNightFactor = f;
     const dayMode = f < 0.2;
     winWarmMat.emissiveIntensity = 3.2 * f;
     winSoftMat.emissiveIntensity = 1.9 * f;
@@ -1868,6 +1871,14 @@ export function createTownDistrict(textures = {}, roadMaterial, lightPool = null
 
   function update(time) {
     canalWaterMat.uniforms.uTime.value = time;
+    // Rhythmic pulsing aviation warning beacons on Tokyo Tower & tallest skyscrapers
+    const beaconPulse = 0.25 + 0.75 * Math.pow(0.5 + 0.5 * Math.sin(time * 2.8), 2.0);
+    beaconRedMat.emissiveIntensity = (1.6 + 8.5 * lastNightFactor) * beaconPulse;
+    // Subtle traffic signal green/red pulse cycle at Shotengai intersections
+    const cycle = (time * 0.14) % 1.0;
+    const isGreenPhase = cycle < 0.55;
+    signalGreenMat.emissiveIntensity = isGreenPhase ? 6.5 : 0.25;
+    signalRedMat.emissiveIntensity = isGreenPhase ? 0.25 : 6.5;
   }
 
   return {

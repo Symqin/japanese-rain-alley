@@ -2,6 +2,7 @@ export function createHud({
   onSelectPreset,
   onSelectTime,
   onToggleMusic,
+  onToggleRain,
   onNextTrack,
   onToggleAutoWalk,
   onCycleQuality,
@@ -17,6 +18,7 @@ export function createHud({
   const timeBar = document.getElementById('time-bar');
   const musicBtn = document.getElementById('btn-music');
   const nextTrackBtn = document.getElementById('btn-next-track');
+  const rainSfxBtn = document.getElementById('btn-rain-sfx');
   const autoWalkBtn = document.getElementById('btn-autowalk');
   const qualityBtn = document.getElementById('btn-quality');
   const hudToggleBtn = document.getElementById('btn-hud-toggle');
@@ -59,13 +61,17 @@ export function createHud({
     });
   }
 
-  function setMusicState({ isPlaying, track }) {
-    if (!musicBtn) return;
-    musicBtn.classList.toggle('active', Boolean(isPlaying));
-    const name = track ? track.title : 'Music';
-    musicBtn.textContent = isPlaying ? `♫ ${name}` : `♪ ${name}`;
-    if (track) {
-      musicBtn.title = `${track.title} — ${track.artist} (Click or press M)`;
+  function setMusicState({ isPlaying, rainEnabled, track }) {
+    if (musicBtn) {
+      musicBtn.classList.toggle('active', Boolean(isPlaying));
+      const name = track ? track.title : 'Music';
+      musicBtn.textContent = isPlaying ? `♫ ${name}` : `♪ ${name}`;
+      if (track) {
+        musicBtn.title = `${track.title} — ${track.artist} (Click or press M)`;
+      }
+    }
+    if (rainSfxBtn) {
+      rainSfxBtn.classList.toggle('active', Boolean(rainEnabled));
     }
   }
 
@@ -99,6 +105,12 @@ export function createHud({
   if (nextTrackBtn) {
     nextTrackBtn.addEventListener('click', () => {
       if (onNextTrack) onNextTrack();
+    });
+  }
+
+  if (rainSfxBtn) {
+    rainSfxBtn.addEventListener('click', () => {
+      if (onToggleRain) onToggleRain();
     });
   }
 

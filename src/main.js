@@ -11,6 +11,7 @@ import { createHousesAndFences } from './world/houses.js';
 import { createUtilities } from './world/utilities.js';
 import { createPropsAndFoliage } from './world/propsAndFoliage.js';
 import { createTownDistrict } from './world/townDistrict.js';
+import { createLivingWorld } from './world/livingWorld.js';
 import { createDistantCar } from './world/car.js';
 import { batchStaticGroup } from './world/optimizeStaticGroup.js';
 import { createFirstPersonController } from './controls/firstPersonController.js';
@@ -111,6 +112,9 @@ async function init() {
     },
     onToggleMusic: () => {
       if (musicPlayer) musicPlayer.toggle();
+    },
+    onToggleRain: () => {
+      if (musicPlayer) musicPlayer.toggleRain();
     },
     onNextTrack: () => {
       if (musicPlayer) musicPlayer.nextTrack(true);
@@ -220,6 +224,10 @@ async function init() {
   });
   scene.add(eastCar.group);
 
+  // Lightweight living town: walking pedestrians with umbrellas, cruising cars, koi fish, birds, cats, flags & steam!
+  const livingWorld = createLivingWorld(textures, lightPool);
+  scene.add(livingWorld.group);
+
   // Lightweight 2-draw-call GPU atmospheric particles (rain drizzle, swirling sakura petals, night fireflies!)
   const particles = createAtmosphereParticles(scene);
 
@@ -247,6 +255,7 @@ async function init() {
     townSystem.setNightFactor(currentNightFactor, preset.key);
     carSystem.setNightFactor(currentNightFactor);
     eastCar.setNightFactor(currentNightFactor);
+    livingWorld.setTimeOfDay(preset.key, currentNightFactor);
     particles.setTimeOfDay(preset.key);
 
     postProcessor.setConfig({
@@ -291,6 +300,9 @@ async function init() {
     },
     onToggleMusic: () => {
       if (musicPlayer) musicPlayer.toggle();
+    },
+    onToggleRain: () => {
+      if (musicPlayer) musicPlayer.toggleRain();
     },
     onNextTrack: () => {
       if (musicPlayer) musicPlayer.nextTrack(true);
@@ -441,6 +453,7 @@ async function init() {
     if (utilitiesSystem.update) utilitiesSystem.update(elapsed);
     if (propsSystem.update) propsSystem.update(elapsed);
     if (carSystem.update) carSystem.update(elapsed);
+    livingWorld.update(elapsed, dt, camera.position);
     particles.update(elapsed, camera.position);
 
     planarReflection.update(scene, camera, hiddenDuringReflection);
