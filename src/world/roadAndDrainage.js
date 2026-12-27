@@ -9,6 +9,7 @@ import {
   ALLEY_S_MAX,
   createRng,
 } from '../roadPath.js';
+import { isInAlleyCrossGap } from '../townMap.js';
 
 /**
  * Ensure texture repeat wrapping is enabled for world-scaled tiling.
@@ -693,6 +694,12 @@ export function createRoadAndDrainage(textures, planarReflection) {
       const p1 = roadToWorld(sCursor + 0.5, side * coverCenterOffset, 0);
       const scalePerS = p0.distanceTo(p1) / 0.5;
 
+      const sMidCheck = sCursor + 0.4;
+      if (isInAlleyCrossGap(sMidCheck, 0.35)) {
+        sCursor += 0.6;
+        continue;
+      }
+
       const isGrate = sCursor >= nextGrateS;
       if (isGrate) {
         const grateLen = 0.94;
@@ -904,5 +911,8 @@ export function createRoadAndDrainage(textures, planarReflection) {
     }
   }
 
-  return { group, roadMesh, update };
+  // Expand underground catch plane so it covers the whole Japanese town cleanly
+  catchMesh.scale.set(4.5, 1, 2.5);
+
+  return { group, roadMesh, roadMaterial, roadUniforms, update };
 }

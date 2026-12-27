@@ -238,7 +238,7 @@ function createBellInsulator(porcelainMat, metalMat) {
  * Create utility poles (denchu), crisscrossing catenary power/telecom wires,
  * house drop wires, and retro residential streetlights.
  */
-export function createUtilities(textures = {}, houseDropAnchors = []) {
+export function createUtilities(textures = {}, houseDropAnchors = [], lightPool = null) {
   const group = new THREE.Group();
   group.name = 'Utilities';
 
@@ -793,20 +793,22 @@ export function createUtilities(textures = {}, houseDropAnchors = []) {
         headGroup.add(innerGlowSprite);
       }
 
-      // Warm PointLight just below the lamp head (no expensive 6-face cube shadow map per pixel)
-      let pointLight = null;
-      if (spec.hasPointLight) {
-        pointLight = new THREE.PointLight(0xff9d42, spec.isHero ? 16.5 : 15.0, 17, 1.9);
-        pointLight.position.set(0, -0.26, 0);
-        pointLight.castShadow = false;
-        headGroup.add(pointLight);
+      // Register warm streetlight into dynamic LightPool (zero fixed per-pixel shader overhead!)
+      poleGroup.updateMatrixWorld(true);
+      const worldLightPos = new THREE.Vector3(0, -0.26, 0).applyMatrix4(headGroup.matrixWorld);
+      if (spec.hasPointLight && lightPool) {
+        lightPool.registerLight({
+          position: worldLightPos,
+          color: 0xff9d42,
+          intensity: spec.isHero ? 16.5 : 15.0,
+          distance: 18,
+          decay: 1.85,
+          nightOnly: true,
+        });
       }
 
-      poleGroup.updateMatrixWorld(true);
-      const worldLightPos = new THREE.Vector3(0, -0.12, 0).applyMatrix4(headGroup.matrixWorld);
-
       streetLights.push({
-        light: pointLight,
+        light: null,
         position: worldLightPos,
         s: spec.s,
         side: spec.side,
@@ -957,8 +959,26 @@ export function createUtilities(textures = {}, houseDropAnchors = []) {
     group.add(teleMesh);
   }
 
+  function setNightFactor(nightFactor) {
+    const f = Math.max(0, nightFactor);
+    hoodInnerMat.emissiveIntensity = 1.6 * f;
+    for (let i = 0; i < streetLights.length; i++) {
+      const sl = streetLights[i];
+      sl.bulbMaterial.emissiveIntensity = 14.0 * f;
+      const showGlow = f > 0.08;
+      if (sl.glowSprite) {
+        sl.glowSprite.visible = showGlow;
+        sl.glowSprite.material.opacity = 0.65 * Math.min(1.2, f);
+      }
+      if (sl.innerGlowSprite) {
+        sl.innerGlowSprite.visible = showGlow;
+        sl.innerGlowSprite.material.opacity = 0.50 * Math.min(1.2, f);
+      }
+    }
+  }
+
   // Steady, rock-solid warm streetlight glow (no high-frequency flicker when walking)
   function update() {}
 
-  return { group, streetLights, update };
+  return { group, streetLights, setNightFactor, update };
 }

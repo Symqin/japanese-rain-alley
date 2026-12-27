@@ -97,6 +97,11 @@ body {
   color: rgba(235, 240, 250, 0.82);
 }
 
+.district-name {
+  color: rgba(255, 206, 158, 0.92);
+  font-weight: 600;
+}
+
 .cam-meta {
   display: flex;
   align-items: center;
@@ -144,23 +149,66 @@ body {
   position: absolute;
   bottom: max(18px, env(safe-area-inset-bottom));
   left: max(22px, env(safe-area-inset-left));
-  background: rgba(8, 11, 18, 0.52);
+  background: rgba(8, 11, 18, 0.56);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
-  border: 1px solid rgba(255, 255, 255, 0.13);
+  border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: 8px;
   padding: 10px 14px;
   pointer-events: auto;
   transition: opacity 0.25s ease;
-  max-width: 560px;
+  max-width: 650px;
+}
+
+.panel-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
 }
 
 .panel-title {
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.16em;
-  color: rgba(255, 188, 134, 0.92);
-  margin-bottom: 5px;
+  color: rgba(255, 188, 134, 0.94);
+  margin-right: 4px;
+}
+
+.time-bar,
+.music-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.time-bar button,
+.music-bar button {
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(238, 242, 252, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 4px;
+  padding: 3px 7px;
+  font-size: 11px;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.time-bar button:hover,
+.music-bar button:hover {
+  background: rgba(255, 178, 118, 0.22);
+  border-color: rgba(255, 178, 118, 0.55);
+  color: #fff;
+}
+
+.time-bar button.active,
+.music-bar button.active {
+  background: rgba(255, 162, 92, 0.34);
+  border-color: rgba(255, 176, 114, 0.85);
+  color: #fff;
 }
 
 .hint-row {
@@ -282,6 +330,20 @@ body {
 @media (pointer: coarse), (max-width: 768px) {
   .mobile-joystick {
     display: flex;
+    bottom: calc(max(12px, env(safe-area-inset-bottom)) + 114px);
+  }
+
+  .panel-header {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    gap: 6px;
+    margin-bottom: 4px;
+  }
+
+  .panel-header::-webkit-scrollbar {
+    display: none;
   }
 
   .desktop-hints {

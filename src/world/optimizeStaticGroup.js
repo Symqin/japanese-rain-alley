@@ -33,12 +33,12 @@ function prepareGeometryForMerge(mesh, inverseRootMatrix) {
 }
 
 /**
- * Batch static Mesh children within a rootGroup by shared Material (and optional spatial
- * Z-chunk so frustum culling discards geometry behind the camera and far down the alley),
+ * Batch static Mesh children within a rootGroup by shared Material and 2D spatial (X, Z)
+ * chunk so frustum culling skips distant city blocks in both main and reflection passes,
  * preserving Lights, Sprites, SkinnedMeshes, and subtrees tagged with `userData.noMerge = true`.
  */
 export function batchStaticGroup(rootGroup, options = {}) {
-  const chunkSize = options.chunkSize ?? 26; // meters along Z; 0 disables spatial chunking
+  const chunkSize = options.chunkSize ?? 30; // meters along X & Z; 0 disables spatial chunking
 
   rootGroup.updateMatrixWorld(true);
   const inverseRoot = new THREE.Matrix4().copy(rootGroup.matrixWorld).invert();
@@ -49,14 +49,12 @@ export function batchStaticGroup(rootGroup, options = {}) {
 
   function walk(node) {
     if (node !== rootGroup && node.userData && node.userData.noMerge) {
-      // Optionally batch INSIDE a dynamic subtree (e.g. a swaying tree canopy) locally!
       if (node.userData.batchInternally) {
         batchStaticGroup(node, { chunkSize: 0 });
       }
       return;
     }
 
-    // Copy children array since we may mutate later
     const children = node.children.slice();
     for (const child of children) {
       if (
@@ -70,12 +68,14 @@ export function batchStaticGroup(rootGroup, options = {}) {
         const prepared = prepareGeometryForMerge(child, inverseRoot);
         if (prepared) {
           const mat = child.material;
-          let chunkIdx = 0;
+          let chunkKey = '0_0';
           if (chunkSize > 0) {
             tmpPos.setFromMatrixPosition(child.matrixWorld);
-            chunkIdx = Math.floor(tmpPos.z / chunkSize);
+            const cx = Math.floor(tmpPos.x / chunkSize);
+            const cz = Math.floor(tmpPos.z / chunkSize);
+            chunkKey = `${cx}_${cz}`;
           }
-          const key = `${mat.uuid}_${child.castShadow ? 1 : 0}_${child.receiveShadow ? 1 : 0}_${chunkIdx}`;
+          const key = `${mat.uuid}_${child.castShadow ? 1 : 0}_${child.receiveShadow ? 1 : 0}_${chunkKey}`;
           let bucket = buckets.get(key);
           if (!bucket) {
             bucket = {

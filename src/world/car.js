@@ -43,28 +43,33 @@ void main() {
  * facing back toward the approaching viewer with glowing HDR halogen headlights,
  * volumetric light beams, and forward spotlights reflecting down the wet asphalt!
  */
-export function createDistantCar(textures = {}) {
+export function createDistantCar(textures = {}, options = {}) {
   const group = new THREE.Group();
-  group.name = 'distantCar';
+  group.name = options.name || 'distantCar';
 
-  const carOffset = 0.08;
-  const frame = getRoadFrame(CAR_S);
-  const roadY = getRoadHeight(carOffset);
-  const carPos = roadToWorld(CAR_S, carOffset, roadY);
+  if (options.position) {
+    group.position.copy(options.position);
+    group.rotation.y = options.yaw || 0;
+  } else {
+    const carOffset = 0.56; // Parked slightly right so player can walk past to North Boulevard!
+    const frame = getRoadFrame(CAR_S);
+    const roadY = getRoadHeight(carOffset);
+    const carPos = roadToWorld(CAR_S, carOffset, roadY);
 
-  // Car local space: +Z faces FRONT (toward approaching player = -frame.tangent), +Y is UP
-  const forwardToViewer = frame.tangent.clone().negate();
-  const carYaw = Math.atan2(forwardToViewer.x, forwardToViewer.z);
+    // Car local space: +Z faces FRONT (toward approaching player = -frame.tangent), +Y is UP
+    const forwardToViewer = frame.tangent.clone().negate();
+    const carYaw = Math.atan2(forwardToViewer.x, forwardToViewer.z);
 
-  group.position.copy(carPos);
-  group.rotation.y = carYaw;
+    group.position.copy(carPos);
+    group.rotation.y = carYaw;
+  }
 
   const bodyGroup = new THREE.Group();
   group.add(bodyGroup);
 
   // Materials (Standard PBR instead of Physical clearcoat to avoid extra heavy uber-shader)
   const paintMat = new THREE.MeshStandardMaterial({
-    color: 0x5c6470,
+    color: options.paintColor ?? 0x5c6470,
     metalness: 0.82,
     roughness: 0.18,
     envMapIntensity: 1.25,
@@ -330,6 +335,9 @@ export function createDistantCar(textures = {}) {
     depthWrite: false,
   });
 
+  const halos = [];
+  const beams = [];
+
   for (const sx of [-1, 1]) {
     const lx = sx * 0.61;
     const ly = 0.62;
@@ -357,6 +365,7 @@ export function createDistantCar(textures = {}) {
     halo.position.set(lx, ly, lz + 0.09);
     halo.scale.set(0.68, 0.54, 1.0);
     bodyGroup.add(halo);
+    halos.push(halo);
 
     // Volumetric translucent light beam cone cutting through damp twilight air
     const beam = new THREE.Mesh(beamGeo, beamMat);
@@ -364,6 +373,7 @@ export function createDistantCar(textures = {}) {
     beam.rotation.x = 0.06;
     beam.rotation.y = sx * 0.04;
     bodyGroup.add(beam);
+    beams.push(beam);
 
     // Red rear taillight
     const tail = new THREE.Mesh(
@@ -374,18 +384,44 @@ export function createDistantCar(textures = {}) {
     bodyGroup.add(tail);
   }
 
-  // Single combined wide forward SpotLight (replaces 2 spots + 1 point light for huge per-pixel savings!)
-  const headSpot = new THREE.SpotLight(0xffe2ae, 68, 38, 0.54, 0.72, 1.7);
-  headSpot.position.set(0, 0.64, 2.25);
-  headSpot.target.position.set(0, 0.08, 17.5);
-  headSpot.castShadow = false;
-  bodyGroup.add(headSpot);
-  bodyGroup.add(headSpot.target);
-  headLights.push(headSpot);
+  // Register car headlight glow into dynamic LightPool if provided, else use a single SpotLight
+  if (options.lightPool) {
+    group.updateMatrixWorld(true);
+    const beamWorld = new THREE.Vector3(0, 0.72, 4.2).applyMatrix4(group.matrixWorld);
+    options.lightPool.registerLight({
+      position: beamWorld,
+      color: 0xffe2ae,
+      intensity: 20,
+      distance: 22,
+      decay: 1.75,
+      nightOnly: true,
+    });
+  } else {
+    const headSpot = new THREE.SpotLight(0xffe2ae, 68, 38, 0.54, 0.72, 1.7);
+    headSpot.position.set(0, 0.64, 2.25);
+    headSpot.target.position.set(0, 0.08, 17.5);
+    headSpot.castShadow = false;
+    bodyGroup.add(headSpot);
+    bodyGroup.add(headSpot.target);
+    headLights.push(headSpot);
+  }
+
+  function setNightFactor(nightFactor) {
+    const f = Math.max(0, nightFactor);
+    headlightMat.emissiveIntensity = 14.0 * f;
+    amberAccentMat.emissiveIntensity = 5.5 * f;
+    taillightMat.emissiveIntensity = 6.0 * f;
+    plateMat.emissiveIntensity = 0.45 * f;
+    beamMat.uniforms.uOpacity.value = 0.11 * Math.min(1.25, f);
+    const show = f > 0.12;
+    for (const h of halos) h.visible = show;
+    for (const b of beams) b.visible = show;
+    for (const l of headLights) l.intensity = 68 * f;
+  }
 
   function update() {
     // Keep headlights & SpotLight rock-steady so wet road reflections never jitter/flicker
   }
 
-  return { group, headLights, update };
+  return { group, headLights, setNightFactor, update };
 }

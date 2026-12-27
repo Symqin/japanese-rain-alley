@@ -3,32 +3,34 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-    <title>Roji — Twilight Rain Alley (Three.js HDR)</title>
+    <title>Roji Town — Japanese Rain City (Three.js HDR)</title>
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%231a2238'/><circle cx='16' cy='16' r='8' fill='%23ff9b54'/></svg>" />
   </head>
   <body>
     <canvas id="scene-canvas"></canvas>
 
-    <!-- Subtle Bodycam / Experience HUD -->
+    <!-- Subtle Bodycam / Town Explorer HUD -->
     <div id="hud-root">
       <div id="bodycam-overlay" class="bodycam-overlay">
         <div class="rec-badge">
           <span class="rec-dot"></span>
           <span class="rec-text">REC</span>
           <span id="rec-timecode" class="rec-timecode">17:48:12:04</span>
+          <span class="sep desktop-only-meta">|</span>
+          <span id="district-name" class="district-name desktop-only-meta">Roji Rain Alley</span>
         </div>
         <div class="cam-meta">
           <span id="cam-ev">EV +0.0</span>
           <span class="sep desktop-only-meta">|</span>
           <span class="desktop-only-meta">24mm f/2.0</span>
           <span class="sep desktop-only-meta">|</span>
-          <span class="desktop-only-meta">ISO 1600</span>
+          <span id="cam-iso" class="desktop-only-meta">ISO 1600</span>
           <span class="sep">|</span>
           <span id="cam-fps">60 FPS</span>
         </div>
       </div>
 
-      <!-- Subtle tap-friendly HUD toggle pill (especially useful on mobile without keyboard H) -->
+      <!-- Subtle tap-friendly HUD toggle pill -->
       <button id="btn-hud-toggle" class="hud-toggle-btn" type="button" title="Toggle HUD (H)" aria-label="Toggle HUD">HUD</button>
 
       <!-- Mobile / Touch Virtual Walk Joystick -->
@@ -40,17 +42,32 @@
       </div>
 
       <div id="controls-panel" class="controls-panel">
-        <div class="panel-title">ROJI · AFTER RAIN</div>
-        <div class="hint-row desktop-hints"><kbd>Click</kbd> Look &nbsp;·&nbsp; <kbd>WASD</kbd> Walk &nbsp;·&nbsp; <kbd>Shift</kbd> Brisk &nbsp;·&nbsp; <kbd>Q</kbd> Quality</div>
-        <div class="hint-row desktop-hints"><kbd>1-6</kbd> Viewpoints &nbsp;·&nbsp; <kbd>G</kbd> Auto-Walk &nbsp;·&nbsp; <kbd>H</kbd> Toggle HUD</div>
-        <div class="hint-row touch-hints">Pad Walk (outer ring: brisk) &nbsp;·&nbsp; Drag screen to Look</div>
+        <div class="panel-header">
+          <div class="panel-title">ROJI TOWN · JAPAN</div>
+          <!-- Time-of-Day Scene Switcher (Pagi / Siang / Senja / Malam) -->
+          <div class="time-bar" id="time-bar" role="group" aria-label="Time of Day">
+            <button data-time="pagi" type="button">🌅 Pagi</button>
+            <button data-time="siang" type="button">☀️ Siang</button>
+            <button data-time="senja" type="button" class="active">🌆 Senja</button>
+            <button data-time="malam" type="button">🌙 Malam</button>
+          </div>
+          <!-- Free-Use Japanese Music Player (CC BY 4.0 Kevin MacLeod) -->
+          <div class="music-bar">
+            <button id="btn-music" type="button" title="Japanese BGM: Senbazuru / Ishikari Lore — Kevin MacLeod (CC BY 4.0) [M]">♪ Music</button>
+            <button id="btn-next-track" type="button" title="Next Japanese Track [N]">⏭</button>
+          </div>
+        </div>
+
+        <div class="hint-row desktop-hints"><kbd>Click</kbd> Look · <kbd>WASD</kbd> Walk · <kbd>Shift</kbd> Brisk · <kbd>T</kbd> Pagi/Siang/Senja/Malam · <kbd>M</kbd> Music · <kbd>Q</kbd> Quality</div>
+        <div class="hint-row touch-hints">Pad Walk · Drag Look · Tap Pagi/Siang/Senja/Malam &amp; ♪ Music</div>
+
         <div class="preset-bar" id="preset-bar">
-          <button data-preset="0" class="active">1 Alley Hero</button>
-          <button data-preset="1">2 Puddle Low</button>
-          <button data-preset="2">3 Mid Alley</button>
-          <button data-preset="3">4 Facade Detail</button>
-          <button data-preset="4">5 Sky &amp; Wires</button>
-          <button data-preset="5">6 Curve &amp; Car</button>
+          <button data-preset="0" class="active">1 Rain Alley</button>
+          <button data-preset="1">2 Shotengai</button>
+          <button data-preset="2">3 Canal Bridge</button>
+          <button data-preset="3">4 Inari Shrine</button>
+          <button data-preset="4">5 East Avenue</button>
+          <button data-preset="5">6 Skyline</button>
           <button id="btn-autowalk" type="button">▶ Auto-Walk</button>
           <button id="btn-quality" type="button" title="Cycle Graphics Quality (Q)">Quality: Balanced</button>
         </div>
@@ -58,8 +75,8 @@
 
       <div id="loading-screen" class="loading-screen">
         <div class="loader-box">
-          <div class="loader-title">ROJI · AFTER RAIN</div>
-          <div class="loader-sub" id="loader-status">Synthesizing procedural PBR textures & HDR sky...</div>
+          <div class="loader-title">ROJI TOWN · JAPAN</div>
+          <div class="loader-sub" id="loader-status">Building Japanese town, canal, shrine & HDR sky...</div>
           <div class="loader-bar"><div class="loader-fill" id="loader-fill"></div></div>
         </div>
       </div>

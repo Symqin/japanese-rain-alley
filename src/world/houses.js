@@ -5,6 +5,7 @@ import {
   FENCE_OFFSET,
   createRng,
 } from '../roadPath.js';
+import { isInAlleyCrossGap } from '../townMap.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
 
@@ -454,7 +455,7 @@ function buildFenceAndGate({
  * Create densely packed old 2-story Japanese houses, fences, gates, rain gutters,
  * warm interior spillover lights, overhead wire drop anchors, and grounded street prop zones.
  */
-export function createHousesAndFences(textures = {}) {
+export function createHousesAndFences(textures = {}, lightPool = null) {
   const group = new THREE.Group();
   group.name = 'housesAndFences';
 
@@ -858,27 +859,27 @@ export function createHousesAndFences(textures = {}) {
     const toWorld = (lx, ly, lz) =>
       new THREE.Vector3(lx, ly, lz).applyMatrix4(lotGroup.matrixWorld);
 
-    // 11. Warm interior spillover PointLight (budgeted for 60 FPS, concentrated in foreground/midground)
+    // 11. Warm interior spillover light (registered into dynamic LightPool for 60 FPS!)
     if (
       pointLightBudget > 0 &&
       sCenter >= 5 &&
-      sCenter <= 38 &&
+      sCenter <= 50 &&
       (isDoorLit || win1Lit === 'warm') &&
-      lotIdx % 3 === (side === -1 ? 1 : 0)
+      lotIdx % 2 === (side === -1 ? 1 : 0)
     ) {
       const lightLocalX = isDoorLit ? doorX : win1X;
       const lightLocalY = isDoorLit ? 1.55 : 1.48;
       const lightWorld = toWorld(lightLocalX, lightLocalY, -setback + 0.55);
-      const pl = new THREE.PointLight(
-        isDoorLit ? 0xff9a44 : 0xffb060,
-        isDoorLit ? 4.2 : 3.2,
-        11.0,
-        1.85
-      );
-      pl.position.copy(lightWorld);
-      pl.castShadow = false;
-      group.add(pl);
-      windowLights.push(pl);
+      if (lightPool) {
+        lightPool.registerLight({
+          position: lightWorld,
+          color: isDoorLit ? 0xff9a44 : 0xffb060,
+          intensity: isDoorLit ? 4.4 : 3.4,
+          distance: 11.5,
+          decay: 1.85,
+          nightOnly: true,
+        });
+      }
       pointLightBudget--;
     }
 
@@ -967,14 +968,18 @@ export function createHousesAndFences(textures = {}) {
     }
   }
 
-  // Populate BOTH sides of the alley densely from s = -12 to s = 86
+  // Populate BOTH sides of the main alley densely from s = -12 to s = 82,
+  // leaving clean openings at the South Shotengai & North Canal cross-streets!
   for (const side of [-1, 1]) {
     let sCursor = -12.0 + (side === 1 ? 1.4 : 0.0);
     let lotIdx = 0;
-    while (sCursor < 85.0) {
-      const lotW = 5.4 + rng() * 1.9;
-      placeLot(side, sCursor, lotW, lotIdx);
-      sCursor += lotW + 0.12; // tight Japanese residential lot spacing!
+    while (sCursor < 80.0) {
+      const lotW = 5.4 + rng() * 1.8;
+      const sCenter = sCursor + lotW * 0.5;
+      if (!isInAlleyCrossGap(sCenter, lotW * 0.48)) {
+        placeLot(side, sCursor, lotW, lotIdx);
+      }
+      sCursor += lotW + 0.12;
       lotIdx++;
     }
   }
@@ -1023,10 +1028,21 @@ export function createHousesAndFences(textures = {}) {
     group.add(bgGroup);
   }
 
+  function setNightFactor(nightFactor) {
+    // At daytime (0.0), house interiors look like dark reflective glass; at dusk/night they glow warmly!
+    const f = Math.max(0, nightFactor);
+    glassMats.warm.emissiveIntensity = 3.4 * f;
+    glassMats.soft.emissiveIntensity = 2.0 * f;
+    const dayDark = 1.0 - Math.min(1, f * 1.5);
+    glassMats.warm.color.setHex(dayDark > 0.5 ? 0x16202e : 0x4a311c);
+    glassMats.soft.color.setHex(dayDark > 0.5 ? 0x182230 : 0x403224);
+  }
+
   return {
     group,
     houseDropAnchors,
     windowLights,
     propZones,
+    setNightFactor,
   };
 }

@@ -17,7 +17,7 @@ export const ROAD_HALF_WIDTH = 1.78;      // Total asphalt width ~3.56m
 export const GUTTER_WIDTH = 0.34;         // U-shaped concrete channel each side
 export const FENCE_OFFSET = 2.16;         // Concrete block / wood fence centerline
 export const WALK_HALF_WIDTH = 1.48;      // Player walking collision margin
-export const CAR_S = 47.5;                // Car position along the curve
+export const CAR_S = 44.0;                // Car position along the curve (leaves room to walk past to North Boulevard)
 
 function smoothstep(edge0, edge1, x) {
   const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));

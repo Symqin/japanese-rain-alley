@@ -158,6 +158,8 @@ uniform float uChromaticAberration;
 uniform float uGrainIntensity;
 uniform float uVignetteStrength;
 uniform float uUseFxaa;
+uniform vec3 uShadowTint;
+uniform vec3 uHighlightTint;
 
 varying vec2 vUv;
 
@@ -294,9 +296,7 @@ void main() {
   col = mix(vec3(luma), col, 1.18);
   col = max(col - vec3(0.012), vec3(0.0)) * 1.04;
 
-  vec3 shadowTint = vec3(0.92, 0.96, 1.07);
-  vec3 highlightTint = vec3(1.05, 1.00, 0.94);
-  col *= mix(shadowTint, highlightTint, smoothstep(0.06, 0.72, luma));
+  col *= mix(uShadowTint, uHighlightTint, smoothstep(0.06, 0.72, luma));
 
   // Crisp photographic S-curve contrast
   col = mix(col, col * col * (3.0 - 2.0 * col), 0.28);
@@ -484,6 +484,8 @@ export function createPostProcessor(renderer, width, height, initialSamples = 2)
       uGrainIntensity: { value: config.grainIntensity },
       uVignetteStrength: { value: config.vignetteStrength },
       uUseFxaa: { value: curSamples === 0 ? 1.0 : 0.0 },
+      uShadowTint: { value: new THREE.Vector3(0.92, 0.96, 1.07) },
+      uHighlightTint: { value: new THREE.Vector3(1.05, 1.00, 0.94) },
     },
   });
 
@@ -534,6 +536,15 @@ export function createPostProcessor(renderer, width, height, initialSamples = 2)
     compositeMat.uniforms.uChromaticAberration.value = config.chromaticAberration;
     compositeMat.uniforms.uGrainIntensity.value = config.grainIntensity;
     compositeMat.uniforms.uVignetteStrength.value = config.vignetteStrength;
+    if (partial.shadowTint) {
+      compositeMat.uniforms.uShadowTint.value.copy(partial.shadowTint);
+    }
+    if (partial.highlightTint) {
+      compositeMat.uniforms.uHighlightTint.value.copy(partial.highlightTint);
+    }
+    if (partial.resetExposure) {
+      needsAdaptInit = true;
+    }
     if (config.bloomLevelsActive <= 1) {
       compositeMat.uniforms.uBloomWeights.value.set(0.72, 0.0, 0.0);
     } else if (config.bloomLevelsActive <= 2) {

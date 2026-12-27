@@ -1,17 +1,24 @@
 import * as THREE from 'three';
 import {
   getRoadFrame,
-  getRoadHeight,
   roadToWorld,
   worldToRoad,
   WALK_HALF_WIDTH,
 } from '../roadPath.js';
+import {
+  CROSS_SOUTH_Z,
+  CROSS_NORTH_Z,
+  EAST_AVE_X,
+  BRIDGE_X,
+  getTownGroundHeight,
+  resolveTownMovement,
+} from '../townMap.js';
 
 export const EYE_HEIGHT = 1.60;
 
 /**
- * Curated viewpoints for exploring and visually inspecting the scene.
- * Each preset uses alley-relative coordinates (s, offset, y, yawOffset, pitch).
+ * Curated viewpoints spanning the entire walkable Japanese Town district.
+ * Supports either alley-relative (s, offset) or world-space (x, z, yaw) coordinates.
  */
 export const VIEWPOINT_PRESETS = [
   {
@@ -23,49 +30,47 @@ export const VIEWPOINT_PRESETS = [
     pitch: 0.06,
   },
   {
-    name: 'Puddle Low',
-    s: 7.4,
-    offset: 0.18,
-    y: 0.56,
-    yawOffset: -0.04,
-    pitch: 0.03,
-  },
-  {
-    name: 'Mid Alley',
-    s: 19.5,
-    offset: -0.15,
+    name: 'Shotengai',
+    x: 2.2,
+    z: CROSS_SOUTH_Z - 1.6,
     y: EYE_HEIGHT,
-    yawOffset: 0.02,
+    yaw: 2.58, // Looking across crosswalk toward glowing 24H Konbini, Izakaya & vending machines!
     pitch: 0.04,
   },
   {
-    name: 'Facade Detail',
-    s: 13.8,
-    offset: 0.72,
-    y: 1.48,
-    yawOffset: 0.52,
-    pitch: -0.04,
+    name: 'Canal Bridge',
+    x: BRIDGE_X,
+    z: CROSS_NORTH_Z + 1.8,
+    y: EYE_HEIGHT,
+    yaw: 0.0, // Facing north (-Z) straight across arched bridge toward Torii gate!
+    pitch: 0.06,
   },
   {
-    name: 'Sky & Wires',
-    s: 10.6,
-    offset: 0.08,
-    y: 1.55,
-    yawOffset: -0.02,
-    pitch: 0.28,
+    name: 'Inari Shrine',
+    x: BRIDGE_X + 0.3,
+    z: -69.2,
+    y: EYE_HEIGHT,
+    yaw: 0.02, // Standing right in front of the vermilion Torii gate framing the Haiden & Toro lanterns
+    pitch: 0.06,
   },
   {
-    name: 'Curve & Car',
-    s: 33.5,
-    offset: -0.25,
-    y: 1.48,
-    yawOffset: 0.0,
-    pitch: 0.01,
+    name: 'East Avenue',
+    x: EAST_AVE_X - 1.2,
+    z: -16.0,
+    y: EYE_HEIGHT,
+    yaw: -0.08, // Looking north down wide East Avenue toward Pocket Park & car
+    pitch: 0.04,
+  },
+  {
+    name: 'Town Skyline',
+    x: 22.0,
+    z: -8.0,
+    y: 12.5, // Elevated rooftop vista overlooking the entire town & Tokyo Tower skyline!
+    yaw: 0.52,
+    pitch: -0.14,
+    elevated: true,
   },
 ];
-
-const S_MIN_WALK = -4.5;
-const S_MAX_WALK = 42.5;
 
 export function createFirstPersonController(camera, domElement, callbacks = {}) {
   const state = {
@@ -75,7 +80,7 @@ export function createFirstPersonController(camera, domElement, callbacks = {}) 
     pitch: 0,
     baseEyeHeight: EYE_HEIGHT,
     targetEyeHeight: EYE_HEIGHT,
-    roadOffset: 0,
+    isElevatedView: false,
     keys: new Set(),
     virtualMoveX: 0,
     virtualMoveY: 0,
@@ -114,8 +119,9 @@ export function createFirstPersonController(camera, domElement, callbacks = {}) 
     if (state.autoWalk === next) return state.autoWalk;
     state.autoWalk = next;
     if (next) {
+      state.isElevatedView = false;
       const { s, offset } = worldToRoad(state.position.x, state.position.z);
-      state.autoWalkS = THREE.MathUtils.clamp(s, 0.5, 38.0);
+      state.autoWalkS = THREE.MathUtils.clamp(s, 0.5, 52.0);
       state.autoWalkOffset = THREE.MathUtils.clamp(offset, -WALK_HALF_WIDTH, WALK_HALF_WIDTH);
       state.autoWalkLookYawOffset = 0;
       state.autoWalkLookPitchOffset = 0;
@@ -128,29 +134,32 @@ export function createFirstPersonController(camera, domElement, callbacks = {}) 
   function setPreset(index) {
     const idx = Math.max(0, Math.min(VIEWPOINT_PRESETS.length - 1, index));
     const p = VIEWPOINT_PRESETS[idx];
-    const frame = getRoadFrame(p.s);
-    const groundY = getRoadHeight(p.offset);
-    const worldPos = roadToWorld(p.s, p.offset, groundY + p.y);
 
-    state.position.copy(worldPos);
+    state.isElevatedView = Boolean(p.elevated);
+    if (typeof p.s === 'number') {
+      const frame = getRoadFrame(p.s);
+      const worldPos = roadToWorld(p.s, p.offset || 0, 0);
+      state.position.set(worldPos.x, 0, worldPos.z);
+      const roadForwardYaw = Math.atan2(-frame.tangent.x, -frame.tangent.z);
+      state.yaw = roadForwardYaw + (p.yawOffset || 0);
+      state.autoWalkS = p.s;
+      state.autoWalkOffset = p.offset || 0;
+    } else {
+      state.position.set(p.x, 0, p.z);
+      state.yaw = p.yaw || 0;
+    }
+
     state.baseEyeHeight = p.y;
     state.targetEyeHeight = p.y;
-    state.roadOffset = p.offset;
+    state.pitch = p.pitch || 0;
     state.velocity.set(0, 0, 0);
     state.actualSpeed = 0;
     state.walkBlend = 0;
 
-    // In Three.js camera looks down local -Z.
-    // For tangent (tx, 0, tz), camera yaw aligning -Z with tangent is atan2(-tx, -tz).
-    const roadForwardYaw = Math.atan2(-frame.tangent.x, -frame.tangent.z);
-    state.yaw = roadForwardYaw + (p.yawOffset || 0);
-    state.pitch = p.pitch || 0;
     if (state.autoWalk) {
       state.autoWalk = false;
       notifyAutoWalk(false);
     }
-    state.autoWalkS = p.s;
-    state.autoWalkOffset = p.offset;
     state.activePreset = idx;
 
     applyCameraTransform(0, true);
@@ -159,12 +168,11 @@ export function createFirstPersonController(camera, domElement, callbacks = {}) 
 
   function setCustomPose(s, offset, y, yawOffset = 0, pitch = 0) {
     const frame = getRoadFrame(s);
-    const groundY = getRoadHeight(offset);
-    const worldPos = roadToWorld(s, offset, groundY + y);
-    state.position.copy(worldPos);
+    const worldPos = roadToWorld(s, offset, 0);
+    state.position.set(worldPos.x, 0, worldPos.z);
     state.baseEyeHeight = y;
     state.targetEyeHeight = y;
-    state.roadOffset = offset;
+    state.isElevatedView = y > 4.0;
     state.velocity.set(0, 0, 0);
     state.actualSpeed = 0;
     state.walkBlend = 0;
@@ -182,15 +190,25 @@ export function createFirstPersonController(camera, domElement, callbacks = {}) 
     return setAutoWalk(!state.autoWalk);
   }
 
+  function dropToStreetIfElevated() {
+    if (state.isElevatedView) {
+      state.isElevatedView = false;
+      // Drop smoothly onto Shotengai Crossroad right below the overlook
+      state.position.set(16.0, 0, CROSS_SOUTH_Z);
+      state.targetEyeHeight = EYE_HEIGHT;
+      state.baseEyeHeight = EYE_HEIGHT;
+    } else if (state.targetEyeHeight < 1.35) {
+      state.targetEyeHeight = EYE_HEIGHT;
+    }
+  }
+
   function setVirtualMove(x = 0, y = 0, brisk = false) {
     state.virtualMoveX = THREE.MathUtils.clamp(x, -1, 1);
     state.virtualMoveY = THREE.MathUtils.clamp(y, -1, 1);
     state.virtualBrisk = Boolean(brisk);
     if (Math.hypot(state.virtualMoveX, state.virtualMoveY) > 0.08) {
       if (state.autoWalk) setAutoWalk(false);
-      if (state.targetEyeHeight < 1.35) {
-        state.targetEyeHeight = EYE_HEIGHT;
-      }
+      dropToStreetIfElevated();
     }
   }
 
@@ -201,40 +219,32 @@ export function createFirstPersonController(camera, domElement, callbacks = {}) 
     const blendAlpha = snap ? 1 : 1 - Math.exp(-dt * 9.0);
     state.walkBlend = THREE.MathUtils.lerp(state.walkBlend, targetWalkBlend, blendAlpha);
 
-    // Natural human bipedal cadence:
-    // ~1.72 steps/sec at 1.45 m/s casual walk (~0.86 full L+R stride cycles/sec)
-    // ~2.30 steps/sec at 2.65 m/s brisk walk (~1.15 full L+R stride cycles/sec)
-    // Advance phase proportionally to actual ground speed so steps feel grounded, never frantic!
     if (speed > 0.04) {
       const strideCyclesPerSec = 0.56 + speed * 0.215;
       state.stridePhase += dt * strideCyclesPerSec * Math.PI * 2;
     }
 
-    // Grounded bodycam gait curve:
-    // Vertical bounce occurs twice per L+R stride (once per footfall), slightly heavier on heel strike.
     const stepWave = Math.sin(state.stridePhase * 2.0);
     const heelDip = Math.sin(state.stridePhase * 2.0 - 0.55);
     const bobY = (stepWave * 0.022 + Math.min(0, heelDip) * 0.008) * state.walkBlend;
-    // Gentle lateral weight transfer left-to-right at 1x stride frequency
     const bobX = Math.cos(state.stridePhase) * 0.014 * state.walkBlend;
-    // Very subtle bodycam shoulder roll & footstep pitch nod (kept comfortable, never nauseating)
     const bobRoll = -Math.cos(state.stridePhase) * 0.0055 * state.walkBlend;
     const bobPitch = Math.sin(state.stridePhase * 2.0 - 0.35) * 0.0032 * state.walkBlend;
 
-    // Subtle organic idle bodycam breathing micro-drift (suppressed on snapped low shots)
-    const idleScale = snap ? 0 : (1.0 - state.walkBlend * 0.72);
+    const idleScale = snap || state.isElevatedView ? 0 : (1.0 - state.walkBlend * 0.72);
     const idleY = Math.sin(t * 1.25) * 0.0032 * idleScale;
     const idleYaw = Math.sin(t * 0.58) * 0.0014 * idleScale;
     const idlePitch = Math.cos(t * 0.78) * 0.0012 * idleScale;
     const idleRoll = Math.sin(t * 0.46) * 0.0011 * idleScale;
 
-    // Local right vector for lateral sway
     const sinY = Math.sin(state.yaw);
     const cosY = Math.cos(state.yaw);
     const camRightX = cosY;
     const camRightZ = -sinY;
 
-    const groundY = getRoadHeight(state.roadOffset);
+    const groundY = state.isElevatedView
+      ? 0
+      : getTownGroundHeight(state.position.x, state.position.z);
 
     camera.position.set(
       state.position.x + camRightX * bobX,
@@ -276,6 +286,12 @@ export function createFirstPersonController(camera, domElement, callbacks = {}) 
       if (callbacks.onToggleHud) callbacks.onToggleHud();
     } else if (code === 'KeyQ' && !e.repeat) {
       if (callbacks.onCycleQuality) callbacks.onCycleQuality();
+    } else if (code === 'KeyT' && !e.repeat) {
+      if (callbacks.onCycleTime) callbacks.onCycleTime();
+    } else if (code === 'KeyM' && !e.repeat) {
+      if (callbacks.onToggleMusic) callbacks.onToggleMusic();
+    } else if (code === 'KeyN' && !e.repeat) {
+      if (callbacks.onNextTrack) callbacks.onNextTrack();
     } else if (
       code === 'KeyW' ||
       code === 'KeyA' ||
@@ -287,10 +303,7 @@ export function createFirstPersonController(camera, domElement, callbacks = {}) 
       code === 'ArrowRight'
     ) {
       if (state.autoWalk) setAutoWalk(false);
-      // Smoothly stand up to eye height when walking away from a low preset
-      if (state.targetEyeHeight < 1.35) {
-        state.targetEyeHeight = EYE_HEIGHT;
-      }
+      dropToStreetIfElevated();
     }
   }
 
@@ -325,7 +338,6 @@ export function createFirstPersonController(camera, domElement, callbacks = {}) 
   }
 
   function applyLookDelta(dx, dy, sensitivity) {
-    // Guard against Chromium/Windows pointer-lock focus jump spikes
     if (Math.abs(dx) > 260 || Math.abs(dy) > 260) return;
     if (state.autoWalk) {
       state.autoWalkLookYawOffset = THREE.MathUtils.clamp(
@@ -416,46 +428,40 @@ export function createFirstPersonController(camera, domElement, callbacks = {}) 
   window.addEventListener('touchcancel', onTouchEnd);
   document.addEventListener('pointerlockchange', onPointerLockChange);
 
-  // Initialize at Hero preset
   setPreset(0);
 
   function update(dt) {
     const safeDt = Math.min(Math.max(dt, 0.0005), 0.08);
     state.time += safeDt;
 
-    // Smoothly transition eye height (e.g. standing up from Puddle Low preset)
     const eyeAlpha = 1 - Math.exp(-safeDt * 6.5);
     state.baseEyeHeight = THREE.MathUtils.lerp(state.baseEyeHeight, state.targetEyeHeight, eyeAlpha);
 
     prevPos.copy(state.position);
 
     if (state.autoWalk) {
-      const walkSpeed = 1.32; // Natural relaxed stroll m/s
+      const walkSpeed = 1.45;
       const curFrame = getRoadFrame(state.autoWalkS);
-      // Advance by true world arc length so speed stays constant through the curve
       const dsPerMeter = Math.abs(curFrame.tangent.z);
       state.autoWalkS += walkSpeed * dsPerMeter * safeDt;
 
       let wrapped = false;
-      if (state.autoWalkS > 38.5) {
+      if (state.autoWalkS > 55.5) {
         state.autoWalkS = 2.5;
         wrapped = true;
       }
 
-      const desiredOffset = Math.sin(state.autoWalkS * 0.18) * 0.20;
-      const offAlpha = wrapped ? 1 : 1 - Math.exp(-safeDt * 1.8);
+      // Gently step slightly left near the parked car around s = 44
+      const carAvoid = Math.exp(-Math.pow((state.autoWalkS - 44.0) / 4.2, 2)) * -0.78;
+      const desiredOffset = Math.sin(state.autoWalkS * 0.16) * 0.18 + carAvoid;
+      const offAlpha = wrapped ? 1 : 1 - Math.exp(-safeDt * 2.2);
       state.autoWalkOffset = THREE.MathUtils.lerp(state.autoWalkOffset, desiredOffset, offAlpha);
 
       const frame = getRoadFrame(state.autoWalkS);
-      const targetPos = roadToWorld(state.autoWalkS, state.autoWalkOffset, state.baseEyeHeight);
+      const targetPos = roadToWorld(state.autoWalkS, state.autoWalkOffset, 0);
 
-      if (wrapped) {
-        state.position.copy(targetPos);
-        prevPos.copy(targetPos);
-      } else {
-        state.position.copy(targetPos);
-      }
-      state.roadOffset = state.autoWalkOffset;
+      state.position.set(targetPos.x, 0, targetPos.z);
+      if (wrapped) prevPos.copy(state.position);
 
       const roadForwardYaw = Math.atan2(-frame.tangent.x, -frame.tangent.z);
       const lookSway = Math.sin(state.time * 0.32) * 0.10;
@@ -470,7 +476,7 @@ export function createFirstPersonController(camera, domElement, callbacks = {}) 
       state.pitch = THREE.MathUtils.lerp(state.pitch, THREE.MathUtils.clamp(targetPitch, -1.1, 1.1), rotAlpha);
 
       state.actualSpeed = walkSpeed;
-    } else {
+    } else if (!state.isElevatedView) {
       const keyForward =
         (state.keys.has('KeyW') || state.keys.has('ArrowUp') ? 1 : 0) -
         (state.keys.has('KeyS') || state.keys.has('ArrowDown') ? 1 : 0);
@@ -485,8 +491,8 @@ export function createFirstPersonController(camera, domElement, callbacks = {}) 
         state.keys.has('ShiftLeft') ||
         state.keys.has('ShiftRight') ||
         state.virtualBrisk;
-      // Natural human walking speed (1.48 m/s stroll, 2.75 m/s brisk walk)
-      const maxSpeed = brisk ? 2.75 : 1.48;
+      // Slightly brisker city exploration speed (1.65 m/s casual walk, 3.25 m/s brisk walk)
+      const maxSpeed = brisk ? 3.25 : 1.65;
 
       forwardVec.set(-Math.sin(state.yaw), 0, -Math.cos(state.yaw));
       rightVec.set(Math.cos(state.yaw), 0, -Math.sin(state.yaw));
@@ -497,12 +503,10 @@ export function createFirstPersonController(camera, domElement, callbacks = {}) 
       const rawMag = moveDir.length();
       const hasInput = rawMag > 0.02;
       if (hasInput) {
-        // Support analog joystick speed control while clamping diagonal keyboard speed to 1.0
         const clampedMag = Math.min(1, rawMag);
         moveDir.multiplyScalar((clampedMag / rawMag) * maxSpeed);
       }
 
-      // Frame-rate-independent exponential acceleration & stopping
       const rate = hasInput ? 10.5 : 12.5;
       const alpha = 1 - Math.exp(-safeDt * rate);
       state.velocity.lerp(moveDir, alpha);
@@ -510,43 +514,22 @@ export function createFirstPersonController(camera, domElement, callbacks = {}) 
         state.velocity.set(0, 0, 0);
       }
 
-      state.position.x += state.velocity.x * safeDt;
-      state.position.z += state.velocity.z * safeDt;
+      const nextX = state.position.x + state.velocity.x * safeDt;
+      const nextZ = state.position.z + state.velocity.z * safeDt;
 
-      // Exact curve-aligned alley collision clamp with smooth wall sliding
-      const { s, offset, frame } = worldToRoad(state.position.x, state.position.z);
-      const clampedS = THREE.MathUtils.clamp(s, S_MIN_WALK, S_MAX_WALK);
-      const clampedOffset = THREE.MathUtils.clamp(offset, -WALK_HALF_WIDTH, WALK_HALF_WIDTH);
+      // Full 2D walkable Japanese town collision with smooth wall sliding across intersections
+      const resolved = resolveTownMovement(state.position.x, state.position.z, nextX, nextZ);
+      state.position.x = resolved.x;
+      state.position.z = resolved.z;
+      if (resolved.blockedX) state.velocity.x *= 0.2;
+      if (resolved.blockedZ) state.velocity.z *= 0.2;
 
-      if (clampedS !== s || clampedOffset !== offset) {
-        const clampedPos = roadToWorld(clampedS, clampedOffset, state.baseEyeHeight);
-        state.position.x = clampedPos.x;
-        state.position.z = clampedPos.z;
-
-        // Cancel only the outward velocity component so player slides cleanly along fences
-        if (clampedOffset !== offset) {
-          const vLat = state.velocity.x * frame.right.x + state.velocity.z * frame.right.z;
-          if ((offset > WALK_HALF_WIDTH && vLat > 0) || (offset < -WALK_HALF_WIDTH && vLat < 0)) {
-            state.velocity.x -= frame.right.x * vLat;
-            state.velocity.z -= frame.right.z * vLat;
-          }
-        }
-        if (clampedS !== s) {
-          const vFwd = state.velocity.x * frame.tangent.x + state.velocity.z * frame.tangent.z;
-          if ((s > S_MAX_WALK && vFwd > 0) || (s < S_MIN_WALK && vFwd < 0)) {
-            state.velocity.x -= frame.tangent.x * vFwd;
-            state.velocity.z -= frame.tangent.z * vFwd;
-          }
-        }
-      }
-
-      state.roadOffset = clampedOffset;
-
-      // Drive head-bob strictly from ACTUAL ground displacement (never bobs in place against a wall!)
       const movedDist = Math.hypot(state.position.x - prevPos.x, state.position.z - prevPos.z);
       const instSpeed = movedDist / safeDt;
       const spdAlpha = 1 - Math.exp(-safeDt * 14.0);
       state.actualSpeed = THREE.MathUtils.lerp(state.actualSpeed, instSpeed, spdAlpha);
+    } else {
+      state.actualSpeed = 0;
     }
 
     applyCameraTransform(safeDt, false);
@@ -561,7 +544,6 @@ export function createFirstPersonController(camera, domElement, callbacks = {}) 
     window.removeEventListener('mousemove', onMouseMove);
     domElement.removeEventListener('touchstart', onTouchStart);
     domElement.removeEventListener('touchmove', onTouchMove);
-    window.removeEventListener('touchend', onTouchEnd);
     window.removeEventListener('touchend', onTouchEnd);
     window.removeEventListener('touchcancel', onTouchEnd);
     document.removeEventListener('pointerlockchange', onPointerLockChange);

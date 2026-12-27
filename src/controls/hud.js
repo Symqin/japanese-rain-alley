@@ -1,9 +1,22 @@
-export function createHud({ onSelectPreset, onToggleAutoWalk, onCycleQuality, onVirtualMove }) {
+export function createHud({
+  onSelectPreset,
+  onSelectTime,
+  onToggleMusic,
+  onNextTrack,
+  onToggleAutoWalk,
+  onCycleQuality,
+  onVirtualMove,
+}) {
   const root = document.getElementById('hud-root');
   const timecodeEl = document.getElementById('rec-timecode');
+  const districtEl = document.getElementById('district-name');
+  const isoEl = document.getElementById('cam-iso');
   const evEl = document.getElementById('cam-ev');
   const fpsEl = document.getElementById('cam-fps');
   const presetBar = document.getElementById('preset-bar');
+  const timeBar = document.getElementById('time-bar');
+  const musicBtn = document.getElementById('btn-music');
+  const nextTrackBtn = document.getElementById('btn-next-track');
   const autoWalkBtn = document.getElementById('btn-autowalk');
   const qualityBtn = document.getElementById('btn-quality');
   const hudToggleBtn = document.getElementById('btn-hud-toggle');
@@ -15,9 +28,11 @@ export function createHud({ onSelectPreset, onToggleAutoWalk, onCycleQuality, on
 
   let visible = true;
   let elapsed = 0;
+  let baseClockSeconds = 17 * 3600 + 48 * 60 + 12;
   let fpsAccum = 0;
   let fpsFrames = 0;
   let displayedFps = 60;
+  let lastDistrict = '';
 
   function setAutoWalkActive(active) {
     if (!autoWalkBtn) return;
@@ -28,6 +43,30 @@ export function createHud({ onSelectPreset, onToggleAutoWalk, onCycleQuality, on
   function setQualityLabel(label) {
     if (!qualityBtn) return;
     qualityBtn.textContent = `Quality: ${label}`;
+  }
+
+  function setActiveTime(key, clockStartSeconds, isoLabel) {
+    if (typeof clockStartSeconds === 'number') {
+      baseClockSeconds = clockStartSeconds;
+    }
+    if (isoEl && isoLabel) {
+      isoEl.textContent = isoLabel;
+    }
+    if (!timeBar) return;
+    const btns = timeBar.querySelectorAll('button[data-time]');
+    btns.forEach((b) => {
+      b.classList.toggle('active', b.dataset.time === key);
+    });
+  }
+
+  function setMusicState({ isPlaying, track }) {
+    if (!musicBtn) return;
+    musicBtn.classList.toggle('active', Boolean(isPlaying));
+    const name = track ? track.title : 'Music';
+    musicBtn.textContent = isPlaying ? `♫ ${name}` : `♪ ${name}`;
+    if (track) {
+      musicBtn.title = `${track.title} — ${track.artist} (Click or press M)`;
+    }
   }
 
   if (autoWalkBtn) {
@@ -41,15 +80,33 @@ export function createHud({ onSelectPreset, onToggleAutoWalk, onCycleQuality, on
 
   if (qualityBtn) {
     qualityBtn.addEventListener('click', () => {
-      if (onCycleQuality) {
-        onCycleQuality();
-      }
+      if (onCycleQuality) onCycleQuality();
     });
   }
 
   if (hudToggleBtn) {
     hudToggleBtn.addEventListener('click', () => {
       toggleVisible();
+    });
+  }
+
+  if (musicBtn) {
+    musicBtn.addEventListener('click', () => {
+      if (onToggleMusic) onToggleMusic();
+    });
+  }
+
+  if (nextTrackBtn) {
+    nextTrackBtn.addEventListener('click', () => {
+      if (onNextTrack) onNextTrack();
+    });
+  }
+
+  if (timeBar) {
+    timeBar.addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-time]');
+      if (!btn) return;
+      if (onSelectTime) onSelectTime(btn.dataset.time);
     });
   }
 
@@ -85,7 +142,7 @@ export function createHud({ onSelectPreset, onToggleAutoWalk, onCycleQuality, on
       joystickKnob.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0)`;
 
       const normX = dx / maxRadius;
-      const normY = -dy / maxRadius; // up on screen = forward (+1)
+      const normY = -dy / maxRadius;
       const mag = Math.min(1, dist / maxRadius);
       const isBrisk = mag > 0.84;
       joystickEl.classList.toggle('brisk', isBrisk);
@@ -147,7 +204,6 @@ export function createHud({ onSelectPreset, onToggleAutoWalk, onCycleQuality, on
     window.addEventListener('touchend', onStickTouchEnd);
     window.addEventListener('touchcancel', onStickTouchEnd);
 
-    // Mouse fallback if testing narrow/mobile layout with mouse pointer
     joystickEl.addEventListener('pointerdown', (e) => {
       if (e.pointerType === 'touch') return;
       e.preventDefault();
@@ -204,7 +260,7 @@ export function createHud({ onSelectPreset, onToggleAutoWalk, onCycleQuality, on
     }
   }
 
-  function update(dt, exposure = 1.0) {
+  function update(dt, exposure = 1.0, districtName = '') {
     elapsed += dt;
     fpsAccum += dt;
     fpsFrames += 1;
@@ -215,12 +271,16 @@ export function createHud({ onSelectPreset, onToggleAutoWalk, onCycleQuality, on
       if (fpsEl) fpsEl.textContent = `${displayedFps} FPS`;
     }
 
+    if (districtEl && districtName && districtName !== lastDistrict) {
+      lastDistrict = districtName;
+      districtEl.textContent = districtName;
+    }
+
     if (timecodeEl) {
-      // Base twilight dusk time 17:48:12
-      const baseSeconds = 17 * 3600 + 48 * 60 + 12 + elapsed;
-      const hh = Math.floor(baseSeconds / 3600) % 24;
-      const mm = Math.floor((baseSeconds % 3600) / 60);
-      const ss = Math.floor(baseSeconds % 60);
+      const curSec = baseClockSeconds + elapsed;
+      const hh = Math.floor(curSec / 3600) % 24;
+      const mm = Math.floor((curSec % 3600) / 60);
+      const ss = Math.floor(curSec % 60);
       const ff = Math.floor((elapsed * 30) % 30);
       const pad = (n) => String(n).padStart(2, '0');
       timecodeEl.textContent = `${pad(hh)}:${pad(mm)}:${pad(ss)}:${pad(ff)}`;
@@ -235,6 +295,8 @@ export function createHud({ onSelectPreset, onToggleAutoWalk, onCycleQuality, on
 
   return {
     setActivePreset,
+    setActiveTime,
+    setMusicState,
     setAutoWalkActive,
     setQualityLabel,
     setVisible,
