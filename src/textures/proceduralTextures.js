@@ -569,7 +569,7 @@ function generateAsphalt(anisotropy) {
 }
 
 // ---------------------------------------------------------------------------
-// 2. JAPANESE MORUTARU PLASTER (512x512) - Warm, Grey, Ochre
+// 2. JAPANESE MORUTARU PLASTER & SIDING PANELS (512x512) - High-Relief Weathered
 // ---------------------------------------------------------------------------
 
 function generatePlaster({ baseRGB, stainRGB, seed, anisotropy }) {
@@ -579,21 +579,21 @@ function generatePlaster({ baseRGB, stainRGB, seed, anisotropy }) {
   const invH = 1 / H;
   const G = 128;
 
-  const blotchGrid = buildFbmGrid(G, 4, 4, seed + 17, 0.55);
-  const trowelGrid = buildAnisoFbmGrid(G, 8, 4, 3, seed + 53, 0.5);
-  const streakGrid = buildAnisoFbmGrid(G, 32, 2, 3, seed + 89, 0.52);
-  const warpGrid = buildFbmGrid(G, 4, 3, seed + 137, 0.5);
+  const blotchGrid = buildFbmGrid(G, 4, 4, seed + 17, 0.58);
+  const trowelGrid = buildAnisoFbmGrid(G, 8, 4, 4, seed + 53, 0.55);
+  const streakGrid = buildAnisoFbmGrid(G, 32, 2, 3, seed + 89, 0.56);
+  const warpGrid = buildFbmGrid(G, 4, 3, seed + 137, 0.52);
   const crackGrid = buildWorleyEdgeGrid(G, 4, seed + 193, warpGrid, G, 0.09);
 
-  // Precompute 1D horizontal drip lengths (power-of-2 seamless)
+  // Precompute 1D horizontal rainwater drip lengths from eaves/window sills
   const dripLen = new Float32Array(W);
   const dripStr = new Float32Array(W);
   for (let x = 0; x < W; x++) {
     const u = x * invW;
-    const n1 = tileFbm(u, 0.13, 16, 3, seed + 251, 0.55);
-    const n2 = tileFbm(u, 0.77, 32, 2, seed + 311, 0.5);
-    const peak = smoothstep(0.56, 0.82, n1 * 0.68 + n2 * 0.32);
-    dripLen[x] = 0.08 + peak * 0.58;
+    const n1 = tileFbm(u, 0.13, 16, 3, seed + 251, 0.58);
+    const n2 = tileFbm(u, 0.77, 32, 2, seed + 311, 0.55);
+    const peak = smoothstep(0.46, 0.78, n1 * 0.65 + n2 * 0.35);
+    dripLen[x] = 0.14 + peak * 0.68;
     dripStr[x] = peak;
   }
 
@@ -610,76 +610,107 @@ function generatePlaster({ baseRGB, stainRGB, seed, anisotropy }) {
   const [br, bg, bb] = baseRGB;
   const [sr, sg, sb] = stainRGB;
 
+  // Architectural Japanese mortar control-joint grid (meji expansion seams: 2x4 panels)
+  const panelW = W / 2;
+  const panelH = H / 4;
+
   for (let y = 0; y < H; y++) {
     const v = y * invH; // 0 = top, 1 = bottom
     const row = y * W;
+    const py = y % panelH;
+    const dyJoint = Math.min(py, panelH - 1 - py);
+    const hJoint = 1 - smoothstep(1.0, 2.8, dyJoint);
+    const hLip = smoothstep(2.2, 4.5, py) * (1 - smoothstep(4.5, 7.5, py));
+
     for (let x = 0; x < W; x++) {
       const u = x * invW;
       const idx = row + x;
       const o = idx << 2;
 
+      const px = x % panelW;
+      const dxJoint = Math.min(px, panelW - 1 - px);
+      const vJoint = 1 - smoothstep(0.9, 2.5, dxJoint);
+      const joint = Math.max(hJoint, vJoint * 0.85);
+      const panelIdxX = Math.floor(x / panelW);
+      const panelIdxY = Math.floor(y / panelH);
+      const panelTone = (hash2i(panelIdxX, panelIdxY, seed + 709) - 0.5) * 16;
+
       const blotch = sampleGrid(blotchGrid, G, u, v);
       const trowel = sampleGrid(trowelGrid, G, u, v);
       const streak = sampleGrid(streakGrid, G, u, v);
 
-      // Fine morutaru sand-grain stucco texture
+      // Bold tactile Japanese "lysin" / morutaru sprayed stucco aggregate relief
       const sand1 = hash2i(x, y, seed + 401);
       const sand2 = hash2i(x >> 1, y >> 1, seed + 439);
-      const sand = sand1 * 0.55 + sand2 * 0.45;
+      const sand3 = hash2i(x >> 2, y >> 2, seed + 467);
+      const stucco = sand1 * 0.42 + sand2 * 0.38 + sand3 * 0.20;
 
-      // Vertical rainwater drip streaks descending from top edge
+      // Vertical rainwater drip streaks descending from top eave & panel joints
       const dL = dripLen[x];
       const dS = dripStr[x];
-      const topFade = v < dL ? (1 - v / dL) * smoothstep(0.0, 0.018, v) : 0;
-      const drip = clamp(dS * topFade * (0.65 + 0.55 * streak), 0, 1);
+      const topFade = v < dL ? Math.pow(1 - v / dL, 0.75) * smoothstep(0.0, 0.015, v) : 0;
+      const jointDrip = py < 36 ? (1 - py / 36) * smoothstep(0.45, 0.78, streak) * 0.45 : 0;
+      const drip = clamp(dS * topFade * (0.75 + 0.55 * streak) + jointDrip, 0, 1);
 
-      // Damp darker splashback staining along bottom wall edge
-      const splashLine = 0.76 + (blotch - 0.5) * 0.14 + (streak - 0.5) * 0.06;
+      // Damp darker splashback & mossy grime along lower wall edge
+      const splashLine = 0.72 + (blotch - 0.5) * 0.16 + (streak - 0.5) * 0.08;
       const splash = smoothstep(splashLine, 0.99, v);
 
-      // Delicate hairline settling cracks (localized to weathered patches)
+      // Visible weathered hairline & settling cracks
       const cEdge = sampleGrid(crackGrid, G, u, v);
-      const hairline = (1 - smoothstep(0.002, 0.011, cEdge)) * smoothstep(0.52, 0.72, blotch);
+      const hairline = (1 - smoothstep(0.002, 0.015, cEdge)) * smoothstep(0.42, 0.68, blotch);
 
-      // Combine albedo
-      const toneShift = (blotch - 0.5) * 26 + (trowel - 0.5) * 14 + (sand - 0.5) * 18;
+      // Weathered patchy plaster wear (exposes slightly darker aged concrete underneath)
+      const peelPatch = smoothstep(0.68, 0.80, blotch * 0.75 + trowel * 0.25);
+
+      // High-contrast tactile albedo (reads crisply even under diffuse ambient sky!)
+      const toneShift =
+        panelTone +
+        (blotch - 0.5) * 44 +
+        (trowel - 0.5) * 28 +
+        (stucco - 0.5) * 34 +
+        hLip * 10;
       let r = br + toneShift;
       let g = bg + toneShift * 0.97;
       let b = bb + toneShift * 0.93;
 
-      // Apply top rainwater drip darkening
-      const dripAmt = drip * 0.42;
-      r = lerp(r, sr, dripAmt);
-      g = lerp(g, sg, dripAmt);
-      b = lerp(b, sb, dripAmt);
+      if (peelPatch > 0.01) {
+        r = lerp(r, sr * 1.15, peelPatch * 0.45);
+        g = lerp(g, sg * 1.12, peelPatch * 0.45);
+        b = lerp(b, sb * 1.08, peelPatch * 0.45);
+      }
 
-      // Apply bottom damp splashback & subtle greenish-brown grime
+      // Bold rainwater drip streaks
+      const dripAmt = drip * 0.62;
+      r = lerp(r, sr * 0.86, dripAmt);
+      g = lerp(g, sg * 0.88, dripAmt);
+      b = lerp(b, sb * 0.86, dripAmt);
+
+      // Bottom splashback & olive-brown damp moss tint
       if (splash > 0) {
-        const spAmt = splash * (0.48 + 0.2 * blotch);
-        r = lerp(r, sr * 0.78, spAmt);
-        g = lerp(g, sg * 0.84, spAmt);
-        b = lerp(b, sb * 0.72, spAmt);
+        const spAmt = splash * (0.64 + 0.22 * blotch);
+        r = lerp(r, sr * 0.65, spAmt);
+        g = lerp(g, sg * 0.74, spAmt);
+        b = lerp(b, sb * 0.58, spAmt);
       }
 
-      // Hairline crack darkening
-      if (hairline > 0) {
-        const hk = 1 - hairline * 0.52;
-        r *= hk;
-        g *= hk;
-        b *= hk;
-      }
+      // Recessed control-joint & hairline crack ambient occlusion
+      const grooveDark = 1 - Math.max(joint * 0.55, hairline * 0.68);
+      r *= grooveDark;
+      g *= grooveDark;
+      b *= grooveDark;
 
       aData[o] = clampByte(r);
       aData[o + 1] = clampByte(g);
       aData[o + 2] = clampByte(b);
       aData[o + 3] = 255;
 
-      // High matte roughness (0.84..0.96), dropping to ~0.65 on wet drip streaks
-      const wetStreak = clamp(drip * 0.9 + splash * 0.45, 0, 1);
+      // Post-rain roughness contrast: matte dry stucco (0.86..0.96) vs glossy damp rain streaks (0.40..0.58)!
+      const wetStreak = clamp(drip * 0.95 + splash * 0.65, 0, 1);
       const rough = clamp(
-        lerp(0.90 + (sand - 0.5) * 0.1 + (blotch - 0.5) * 0.05, 0.64, wetStreak),
-        0.58,
-        0.97
+        lerp(0.90 + (stucco - 0.5) * 0.12, 0.42, wetStreak) + joint * 0.08,
+        0.38,
+        0.98
       );
       const rb = clampByte(rough * 255);
       rData[o] = rb;
@@ -687,19 +718,21 @@ function generatePlaster({ baseRGB, stainRGB, seed, anisotropy }) {
       rData[o + 2] = rb;
       rData[o + 3] = 255;
 
-      // Height: sand-trowel stucco + hairline crack indentation
+      // Strong height field for unmistakable 3D relief normalMap
       heightField[idx] =
-        0.55 +
-        (sand - 0.5) * 0.24 +
-        (trowel - 0.5) * 0.22 +
-        (blotch - 0.5) * 0.08 -
-        hairline * 0.34;
+        0.60 +
+        (stucco - 0.5) * 0.34 +
+        (trowel - 0.5) * 0.28 +
+        (blotch - 0.5) * 0.10 -
+        peelPatch * 0.14 -
+        joint * 0.48 -
+        hairline * 0.44;
     }
   }
 
   aCtx.putImageData(aImg, 0, 0);
   rCtx.putImageData(rImg, 0, 0);
-  const normalCanvas = heightToNormalCanvas(heightField, W, H, 1.8);
+  const normalCanvas = heightToNormalCanvas(heightField, W, H, 3.0);
 
   return {
     map: makeTexture(albedoCanvas, { isColor: true, repeat: true, anisotropy }),
@@ -760,10 +793,16 @@ function generateWoodPlanks({ dark, seed, anisotropy }) {
   const rData = rImg.data;
   const heightField = new Float32Array(W * H);
 
-  // Base palettes
-  const baseR = dark ? 60 : 114;
-  const baseG = dark ? 47 : 103;
-  const baseB = dark ? 39 : 92;
+  // Richer per-plank contrast + base palettes (tuned so wood grain & plank bevels read clearly!)
+  const baseR = dark ? 86 : 138;
+  const baseG = dark ? 68 : 124;
+  const baseB = dark ? 56 : 110;
+
+  for (let p = 0; p < numPlanks; p++) {
+    plankShift[p] = (rng() - 0.5) * 32;
+    plankOffsetV[p] = rng();
+    plankWarmth[p] = (rng() - 0.5) * 16;
+  }
 
   for (let y = 0; y < H; y++) {
     const v = y * invH;
@@ -835,43 +874,59 @@ function generateWoodPlanks({ dark, seed, anisotropy }) {
         }
       }
 
-      // Compute wood albedo
-      const grainDelta = (sharpRing - 0.5) * (dark ? 22 : 28) + (microFiber - 0.5) * 14;
+      // Compute high-contrast tactile cedar wood albedo + horizontal timber cross-batten shadow
+      const grainDelta = (sharpRing - 0.5) * (dark ? 38 : 42) + (microFiber - 0.5) * 22;
       let r = baseR + plankShift[plankIdx] + plankWarmth[plankIdx] + grainDelta;
       let g = baseG + plankShift[plankIdx] * 0.92 + grainDelta * 0.88;
       let b = baseB + plankShift[plankIdx] * 0.84 - plankWarmth[plankIdx] * 0.4 + grainDelta * 0.78;
 
+      // Subtle horizontal cedar cross-batten strips (y = 0.02 and y = 0.52) for real Showa timber structure
+      const dBat = Math.min(Math.abs(v - 0.03), Math.abs(v - 0.52));
+      const batten = 1 - smoothstep(0.012, 0.022, dBat);
+      const battenShadow = smoothstep(0.020, 0.055, dBat) * (1 - smoothstep(0.055, 0.075, dBat));
+      if (batten > 0.01) {
+        r = lerp(r, r * 0.82 + 8, batten);
+        g = lerp(g, g * 0.82 + 6, batten);
+        b = lerp(b, b * 0.82 + 5, batten);
+      }
+      if (battenShadow > 0.01) {
+        const bs = 1 - battenShadow * 0.35;
+        r *= bs;
+        g *= bs;
+        b *= bs;
+      }
+
       // Silvery weathered patina on raised dry grain
       if (silverPatina > 0) {
-        const sil = dark ? 92 : 138;
-        r = lerp(r, sil, silverPatina);
-        g = lerp(g, sil + 1, silverPatina);
-        b = lerp(b, sil + 3, silverPatina);
+        const sil = dark ? 112 : 162;
+        r = lerp(r, sil, silverPatina * 1.2);
+        g = lerp(g, sil + 1, silverPatina * 1.2);
+        b = lerp(b, sil + 4, silverPatina * 1.2);
       }
 
       // Knot darkening
       if (knotDark > 0) {
-        const kd = 1 - knotDark * 0.58;
+        const kd = 1 - knotDark * 0.66;
         r *= kd;
         g *= kd * 0.94;
         b *= kd * 0.88;
       }
 
       // Dark rainwater wear streaks
-      const rainDark = 1 - dampStreak * 0.36;
+      const rainDark = 1 - dampStreak * 0.46;
       r *= rainDark;
       g *= rainDark;
       b *= rainDark * 1.02;
 
       // Nail rust drip
       if (nailStain > 0) {
-        r = lerp(r, 42, nailStain);
-        g = lerp(g, 30, nailStain);
-        b = lerp(b, 24, nailStain);
+        r = lerp(r, 38, nailStain);
+        g = lerp(g, 26, nailStain);
+        b = lerp(b, 20, nailStain);
       }
 
-      // Bevel shading & dark vertical plank gap
-      const gapShade = (0.78 + 0.22 * bevel) * (1 - seamGap * 0.85);
+      // Bold bevel shading & deep dark vertical plank seam
+      const gapShade = (0.68 + 0.32 * bevel) * (1 - seamGap * 0.90);
       r *= gapShade;
       g *= gapShade;
       b *= gapShade;
@@ -881,11 +936,11 @@ function generateWoodPlanks({ dark, seed, anisotropy }) {
       aData[o + 2] = clampByte(b);
       aData[o + 3] = 255;
 
-      // Matte weathered roughness (0.78..0.94), slightly glossier on damp streaks
+      // Post-rain weathered wood roughness (0.84 dry grain vs 0.38 glossy damp streaks!)
       const rough = clamp(
-        lerp(0.86 + (1 - sharpRing) * 0.06 + (microFiber - 0.5) * 0.06, 0.62, dampStreak * 0.85) +
-          seamGap * 0.08,
-        0.58,
+        lerp(0.84 + (1 - sharpRing) * 0.08 + (microFiber - 0.5) * 0.08, 0.38, dampStreak * 0.92) +
+          seamGap * 0.12,
+        0.36,
         0.96
       );
       const rb = clampByte(rough * 255);
@@ -894,19 +949,20 @@ function generateWoodPlanks({ dark, seed, anisotropy }) {
       rData[o + 2] = rb;
       rData[o + 3] = 255;
 
-      // Height: plank bevel + deep vertical seam + wood fiber grooves + knot bump
+      // Strong height field: plank bevel + deep vertical seam + raised batten + crisp wood fiber grooves
       heightField[idx] =
-        0.65 * bevel -
-        seamGap * 0.55 +
-        (sharpRing - 0.5) * 0.14 +
-        (microFiber - 0.5) * 0.11 -
-        knotDark * 0.08;
+        0.68 * bevel -
+        seamGap * 0.65 +
+        batten * 0.24 +
+        (sharpRing - 0.5) * 0.20 +
+        (microFiber - 0.5) * 0.15 -
+        knotDark * 0.10;
     }
   }
 
   aCtx.putImageData(aImg, 0, 0);
   rCtx.putImageData(rImg, 0, 0);
-  const normalCanvas = heightToNormalCanvas(heightField, W, H, 2.3);
+  const normalCanvas = heightToNormalCanvas(heightField, W, H, 3.2);
 
   return {
     map: makeTexture(albedoCanvas, { isColor: true, repeat: true, anisotropy }),
@@ -2230,6 +2286,116 @@ function generateGlowSprite(anisotropy) {
 }
 
 // ---------------------------------------------------------------------------
+// 12. JAPANESE CERAMIC FACADE TILES (512x512) - Wet Glazed Gaikei-Tairu
+// ---------------------------------------------------------------------------
+
+function generateJapaneseTileWall({ baseRGB, seed, anisotropy }) {
+  const W = 512;
+  const H = 512;
+  const invW = 1 / W;
+  const invH = 1 / H;
+  const G = 128;
+
+  const cols = 8;
+  const rows = 16; // Classic slender 2:1 Japanese exterior ceramic bricks/tiles!
+  const tileW = W / cols;
+  const tileH = H / rows;
+
+  const grimeGrid = buildFbmGrid(G, 4, 4, seed + 31, 0.55);
+  const dripGrid = buildAnisoFbmGrid(G, 32, 2, 3, seed + 97, 0.55);
+
+  const albedoCanvas = createCanvas(W, H);
+  const roughCanvas = createCanvas(W, H);
+  const aCtx = albedoCanvas.getContext('2d');
+  const rCtx = roughCanvas.getContext('2d');
+  const aImg = aCtx.createImageData(W, H);
+  const rImg = rCtx.createImageData(W, H);
+  const aData = aImg.data;
+  const rData = rImg.data;
+  const heightField = new Float32Array(W * H);
+
+  const [br, bg, bb] = baseRGB;
+
+  for (let y = 0; y < H; y++) {
+    const v = y * invH;
+    const rowIdx = Math.floor(y / tileH);
+    const ly = y - rowIdx * tileH;
+    const stagger = (rowIdx & 1) ? tileW * 0.5 : 0;
+    const row = y * W;
+
+    for (let x = 0; x < W; x++) {
+      const u = x * invW;
+      const idx = row + x;
+      const o = idx << 2;
+
+      const sx = (x + stagger) % W;
+      const colIdx = Math.floor(sx / tileW);
+      const lx = sx - colIdx * tileW;
+
+      const dx = Math.min(lx, tileW - 1 - lx);
+      const dy = Math.min(ly, tileH - 1 - ly);
+      const minEdge = Math.min(dx, dy);
+
+      const isGrout = 1 - smoothstep(1.3, 2.6, minEdge);
+      const bevel = smoothstep(2.0, 4.8, minEdge);
+
+      const tileTone = (hash2i(colIdx, rowIdx, seed + 211) - 0.5) * 30;
+      const tileWarm = (hash2i(colIdx + 17, rowIdx + 5, seed + 307) - 0.5) * 14;
+      const grime = sampleGrid(grimeGrid, G, u, v);
+      const dripN = sampleGrid(dripGrid, G, u, v);
+      const micro = (hash2i(x, y, seed + 409) - 0.5) * 10;
+
+      const rainDrip = smoothstep(0.48, 0.80, dripN) * (1 - v * 0.55);
+      const botDamp = smoothstep(0.75, 0.99, v);
+
+      let r, g, b;
+      if (isGrout > 0.5) {
+        const gr = 64 + (grime - 0.5) * 20 + micro;
+        r = gr;
+        g = gr * 0.99;
+        b = gr * 0.97;
+      } else {
+        r = br + tileTone + tileWarm + (grime - 0.5) * 22 + micro;
+        g = bg + tileTone + (grime - 0.5) * 20 + micro;
+        b = bb + tileTone - tileWarm * 0.5 + (grime - 0.5) * 18 + micro;
+      }
+
+      const ao = lerp(0.64, 1.0, bevel);
+      const dark = (1 - rainDrip * 0.36) * (1 - botDamp * 0.32) * ao;
+      r *= dark;
+      g *= dark;
+      b *= dark;
+
+      aData[o] = clampByte(r);
+      aData[o + 1] = clampByte(g);
+      aData[o + 2] = clampByte(b);
+      aData[o + 3] = 255;
+
+      // Wet glazed ceramic tiles catch crisp streetlight & sky reflections (0.28..0.48) vs matte grout (0.94)!
+      const tileRough = clamp(0.42 - rainDrip * 0.16 + (grime - 0.5) * 0.14, 0.24, 0.62);
+      const rough = lerp(tileRough, 0.94, isGrout);
+      const rb = clampByte(rough * 255);
+      rData[o] = rb;
+      rData[o + 1] = rb;
+      rData[o + 2] = rb;
+      rData[o + 3] = 255;
+
+      heightField[idx] = lerp(0.18, 0.78, bevel) + (micro / 100);
+    }
+  }
+
+  aCtx.putImageData(aImg, 0, 0);
+  rCtx.putImageData(rImg, 0, 0);
+  const normalCanvas = heightToNormalCanvas(heightField, W, H, 3.0);
+
+  return {
+    map: makeTexture(albedoCanvas, { isColor: true, repeat: true, anisotropy }),
+    roughnessMap: makeTexture(roughCanvas, { isColor: false, repeat: true, anisotropy }),
+    normalMap: makeTexture(normalCanvas, { isColor: false, repeat: true, anisotropy }),
+  };
+}
+
+// ---------------------------------------------------------------------------
 // Public Factory Export
 // ---------------------------------------------------------------------------
 
@@ -2243,21 +2409,21 @@ export function createProceduralTextures(renderer) {
 
   const plasterWarm = generatePlaster({
     baseRGB: [176, 163, 144],
-    stainRGB: [72, 66, 58],
+    stainRGB: [64, 58, 50],
     seed: 1103,
     anisotropy: maxAniso,
   });
 
   const plasterGrey = generatePlaster({
-    baseRGB: [142, 146, 150],
-    stainRGB: [58, 62, 66],
+    baseRGB: [142, 146, 152],
+    stainRGB: [52, 56, 62],
     seed: 1307,
     anisotropy: maxAniso,
   });
 
   const plasterOchre = generatePlaster({
-    baseRGB: [180, 158, 120],
-    stainRGB: [76, 66, 48],
+    baseRGB: [180, 156, 118],
+    stainRGB: [68, 58, 42],
     seed: 1511,
     anisotropy: maxAniso,
   });
@@ -2271,6 +2437,18 @@ export function createProceduralTextures(renderer) {
   const woodPlankAged = generateWoodPlanks({
     dark: false,
     seed: 1907,
+    anisotropy: maxAniso,
+  });
+
+  const tileWallWarm = generateJapaneseTileWall({
+    baseRGB: [148, 122, 102],
+    seed: 6113,
+    anisotropy: maxAniso,
+  });
+
+  const tileWallSlate = generateJapaneseTileWall({
+    baseRGB: [116, 124, 134],
+    seed: 6329,
     anisotropy: maxAniso,
   });
 
@@ -2295,6 +2473,8 @@ export function createProceduralTextures(renderer) {
     plasterOchre,
     woodPlankDark,
     woodPlankAged,
+    tileWallWarm,
+    tileWallSlate,
     concreteBlock,
     kawaraTile,
     concreteGutter,

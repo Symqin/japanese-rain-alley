@@ -424,12 +424,15 @@ export function createTownDistrict(textures = {}, roadMaterial, lightPool = null
   // =========================================================================
   // 1. RICH SHARED MATERIALS
   // =========================================================================
+  // High-relief PBR wall palette: plaster panels, charred/aged cedar cladding, and wet glazed Japanese ceramic tiles!
   const wallMats = [
-    makeTiledMat(textures.plasterWarm, 2.4, 2.0, { color: 0x948b7e, roughness: 0.93, normalScale: new THREE.Vector2(1.3, 1.3) }),
-    makeTiledMat(textures.plasterGrey, 2.4, 2.0, { color: 0x7e8590, roughness: 0.93, normalScale: new THREE.Vector2(1.3, 1.3) }),
-    makeTiledMat(textures.plasterOchre, 2.4, 2.0, { color: 0x8e826e, roughness: 0.93, normalScale: new THREE.Vector2(1.3, 1.3) }),
-    makeTiledMat(textures.woodPlankDark, 2.5, 2.0, { color: 0x4b3b30, roughness: 0.87, normalScale: new THREE.Vector2(1.4, 1.4) }),
-    makeTiledMat(textures.woodPlankAged, 2.5, 2.0, { color: 0x5c4f44, roughness: 0.89, normalScale: new THREE.Vector2(1.4, 1.4) }),
+    makeTiledMat(textures.plasterWarm, 2.2, 1.0, { color: 0xb6ada0, roughness: 1.0, normalScale: new THREE.Vector2(2.3, 2.3) }),
+    makeTiledMat(textures.plasterGrey, 2.2, 1.0, { color: 0xa6acb6, roughness: 1.0, normalScale: new THREE.Vector2(2.3, 2.3) }),
+    makeTiledMat(textures.plasterOchre, 2.2, 1.0, { color: 0xb4a68e, roughness: 1.0, normalScale: new THREE.Vector2(2.3, 2.3) }),
+    makeTiledMat(textures.woodPlankDark, 2.6, 1.0, { color: 0xb8aaa0, roughness: 1.0, normalScale: new THREE.Vector2(2.5, 2.5) }),
+    makeTiledMat(textures.woodPlankAged, 2.6, 1.0, { color: 0xc0b6ac, roughness: 1.0, normalScale: new THREE.Vector2(2.4, 2.4) }),
+    makeTiledMat(textures.tileWallWarm, 2.4, 1.1, { color: 0xc4b8ac, roughness: 1.0, normalScale: new THREE.Vector2(2.3, 2.3) }),
+    makeTiledMat(textures.tileWallSlate, 2.4, 1.1, { color: 0xbac2cc, roughness: 1.0, normalScale: new THREE.Vector2(2.3, 2.3) }),
   ];
   const roofMat = makeTiledMat(textures.kawaraTile, 3.2, 2.2, {
     color: 0x2d3441,
@@ -1007,8 +1010,16 @@ export function createTownDistrict(textures = {}, roadMaterial, lightPool = null
 
     const h1 = 2.85;
     const h2 = Math.max(2.1, h - h1);
-    const lowerMat = wallMats[Math.floor(rng() * 3)];
-    const upperMat = rng() < 0.55 ? wallMats[3 + Math.floor(rng() * 2)] : wallMats[Math.floor(rng() * 3)];
+    const lowerMat =
+      isShop && rng() < 0.52
+        ? wallMats[5 + Math.floor(rng() * 2)] // Glazed Japanese ceramic tile shopfront!
+        : wallMats[Math.floor(rng() * 3)];
+    const upperMat =
+      rng() < 0.50
+        ? wallMats[3 + Math.floor(rng() * 2)]
+        : rng() < 0.35
+          ? wallMats[5 + Math.floor(rng() * 2)]
+          : wallMats[Math.floor(rng() * 3)];
 
     // Concrete foundation plinth
     const plinth = new THREE.Mesh(new THREE.BoxGeometry(w + 0.08, 0.36, d + 0.08), concreteMat);
@@ -1028,14 +1039,28 @@ export function createTownDistrict(textures = {}, roadMaterial, lightPool = null
     floor2.receiveShadow = true;
     g.add(floor2);
 
-    // Dark timber belt course & corner pilasters
-    const belt = new THREE.Mesh(new THREE.BoxGeometry(w + 0.12, 0.12, 0.10), darkWoodMat);
-    belt.position.set(0, 0.24 + h1, d * 0.5 + 0.03);
+    // Dark timber belt course wrapping front AND side walls + corner pilasters (breaks up flat side walls!)
+    const belt = new THREE.Mesh(new THREE.BoxGeometry(w + 0.14, 0.14, d + 0.10), darkWoodMat);
+    belt.position.set(0, 0.24 + h1, 0);
     g.add(belt);
     for (const sx of [-1, 1]) {
-      const pilaster = new THREE.Mesh(new THREE.BoxGeometry(0.11, h + 0.2, 0.10), darkWoodMat);
-      pilaster.position.set(sx * (w * 0.5 - 0.02), h * 0.5 + 0.1, d * 0.5 + 0.02);
-      g.add(pilaster);
+      for (const sz of [-1, 1]) {
+        const pilaster = new THREE.Mesh(new THREE.BoxGeometry(0.12, h + 0.2, 0.12), darkWoodMat);
+        pilaster.position.set(sx * (w * 0.5 - 0.01), h * 0.5 + 0.1, sz * (d * 0.5 - 0.01));
+        g.add(pilaster);
+      }
+      // Side-wall architectural details: framed 2nd-floor window cleanly proud of floor2 wall
+      const sideFrame = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.06, 1.28), darkWoodMat);
+      sideFrame.position.set(sx * (w * 0.5 - 0.035), 0.24 + h1 + h2 * 0.50, 0.4);
+      g.add(sideFrame);
+
+      const sideWin = new THREE.Mesh(
+        new THREE.PlaneGeometry(1.14, 0.92),
+        rng() < 0.38 ? winSoftMat : winDarkMat
+      );
+      sideWin.position.set(sx * (w * 0.5 + 0.002), 0.24 + h1 + h2 * 0.50, 0.4);
+      sideWin.rotation.y = sx * Math.PI * 0.5;
+      g.add(sideWin);
     }
 
     // Detailed Kawara gabled roof + ridge + rain gutter
@@ -1243,9 +1268,38 @@ export function createTownDistrict(textures = {}, roadMaterial, lightPool = null
     body.receiveShadow = true;
     ig.add(body);
 
-    const roof = new THREE.Mesh(new THREE.BoxGeometry(w + 0.95, 0.26, d + 1.05), roofMat);
-    roof.position.set(0, h + 0.15, 0);
-    ig.add(roof);
+    // Timber belt course, corner posts & 2nd-floor shoji windows on Izakaya (no flat blank upper wall!)
+    const izaBelt = new THREE.Mesh(new THREE.BoxGeometry(w + 0.18, 0.16, d + 0.14), darkWoodMat);
+    izaBelt.position.y = 2.86;
+    ig.add(izaBelt);
+
+    for (const wx of [-2.1, 1.6]) {
+      const uFrame = new THREE.Mesh(new THREE.BoxGeometry(2.16, 1.40, 0.07), darkWoodMat);
+      uFrame.position.set(wx, 4.12, d * 0.5 + 0.015);
+      ig.add(uFrame);
+      const uWin = new THREE.Mesh(new THREE.PlaneGeometry(2.0, 1.24), winSoftMat);
+      uWin.position.set(wx, 4.12, d * 0.5 + 0.056);
+      ig.add(uWin);
+      for (let s = -2; s <= 2; s++) {
+        const kBar = new THREE.Mesh(new THREE.BoxGeometry(0.032, 1.28, 0.045), darkWoodMat);
+        kBar.position.set(wx + s * 0.36, 4.12, d * 0.5 + 0.075);
+        ig.add(kBar);
+      }
+    }
+
+    // Gabled kawara roof on Izakaya instead of flat slab
+    const izaSlopeLen = Math.hypot((d + 0.9) * 0.5, 1.35);
+    const izaAng = Math.atan2(1.35, (d + 0.9) * 0.5);
+    const izaSlopeGeo = new THREE.BoxGeometry(w + 0.85, 0.15, izaSlopeLen);
+    for (const sgn of [-1, 1]) {
+      const sl = new THREE.Mesh(izaSlopeGeo, roofMat);
+      sl.position.set(0, h + 0.68, sgn * (d + 0.9) * 0.25);
+      sl.rotation.x = sgn * izaAng;
+      ig.add(sl);
+    }
+    const izaRidge = new THREE.Mesh(new THREE.BoxGeometry(w + 0.95, 0.24, 0.26), darkMetalMat);
+    izaRidge.position.set(0, h + 1.38, 0);
+    ig.add(izaRidge);
 
     const eave = new THREE.Mesh(new THREE.BoxGeometry(w + 0.45, 0.12, 0.98), darkWoodMat);
     eave.position.set(0, 2.72, d * 0.5 + 0.44);

@@ -465,32 +465,43 @@ export function createHousesAndFences(textures = {}, lightPool = null) {
 
   const rng = createRng(4207);
 
-  // Shared material palette derived from procedural PBR textures (calibrated for deep post-rain twilight!)
+  // High-relief PBR wall palette: weathered morutaru plaster panels, ceramic facade tiles, and tactile cedar planks!
+  // roughness: 1.0 lets roughnessMap drive crisp wet-streak vs matte-stucco contrast; repeatY = 1.0 anchors top drips & bottom splash!
   const wallMats = [
-    makeTiledMat(textures.plasterWarm, 2.2, 2.0, {
-      color: 0x92897c,
-      roughness: 0.95,
-      normalScale: new THREE.Vector2(1.4, 1.4),
+    makeTiledMat(textures.plasterWarm, 2.0, 1.0, {
+      color: 0xb4ab9e,
+      roughness: 1.0,
+      normalScale: new THREE.Vector2(2.2, 2.2),
     }),
-    makeTiledMat(textures.plasterGrey, 2.2, 2.0, {
-      color: 0x7e838c,
-      roughness: 0.95,
-      normalScale: new THREE.Vector2(1.4, 1.4),
+    makeTiledMat(textures.plasterGrey, 2.0, 1.0, {
+      color: 0xa4aab4,
+      roughness: 1.0,
+      normalScale: new THREE.Vector2(2.2, 2.2),
     }),
-    makeTiledMat(textures.plasterOchre, 2.2, 2.0, {
-      color: 0x8d806b,
-      roughness: 0.94,
-      normalScale: new THREE.Vector2(1.4, 1.4),
+    makeTiledMat(textures.plasterOchre, 2.0, 1.0, {
+      color: 0xb2a48c,
+      roughness: 1.0,
+      normalScale: new THREE.Vector2(2.2, 2.2),
     }),
-    makeTiledMat(textures.woodPlankDark, 2.4, 2.0, {
-      color: 0x4f3f33,
-      roughness: 0.88,
-      normalScale: new THREE.Vector2(1.5, 1.5),
+    makeTiledMat(textures.woodPlankDark, 2.4, 1.0, {
+      color: 0xb6a89c,
+      roughness: 1.0,
+      normalScale: new THREE.Vector2(2.4, 2.4),
     }),
-    makeTiledMat(textures.woodPlankAged, 2.4, 2.0, {
-      color: 0x5c4f44,
-      roughness: 0.90,
-      normalScale: new THREE.Vector2(1.5, 1.5),
+    makeTiledMat(textures.woodPlankAged, 2.4, 1.0, {
+      color: 0xbdb4aa,
+      roughness: 1.0,
+      normalScale: new THREE.Vector2(2.3, 2.3),
+    }),
+    makeTiledMat(textures.tileWallWarm, 2.2, 1.1, {
+      color: 0xc2b6aa,
+      roughness: 1.0,
+      normalScale: new THREE.Vector2(2.2, 2.2),
+    }),
+    makeTiledMat(textures.tileWallSlate, 2.2, 1.1, {
+      color: 0xb8c0ca,
+      roughness: 1.0,
+      normalScale: new THREE.Vector2(2.2, 2.2),
     }),
   ];
 
@@ -619,9 +630,10 @@ export function createHousesAndFences(textures = {}, lightPool = null) {
     const ridgeH = 1.25 + rng() * 0.55;
     const gableFacingAlley = rng() < 0.38;
 
-    const lowerWallMat = wallMats[Math.floor(rng() * 3)]; // plaster lower
+    const lowerWallMat =
+      rng() < 0.30 ? wallMats[5 + Math.floor(rng() * 2)] : wallMats[Math.floor(rng() * 3)]; // plaster or ceramic tile lower!
     const upperWallMat =
-      rng() < 0.42 ? wallMats[3 + Math.floor(rng() * 2)] : lowerWallMat; // classic timber 2nd floor mix!
+      rng() < 0.48 ? wallMats[3 + Math.floor(rng() * 2)] : wallMats[Math.floor(rng() * 3)]; // timber or plaster 2nd floor!
 
     // 1. Grounded courtyard/lot concrete slab (prevents any seam gaps under fences/houses)
     const yardSlab = new THREE.Mesh(
