@@ -4,6 +4,7 @@ import { createSkyAndEnvironment, TIME_OF_DAY_PRESETS } from './renderer/skyAndC
 import { createPlanarReflection } from './renderer/planarReflection.js';
 import { createPostProcessor } from './renderer/postProcessing.js';
 import { createLightPool } from './renderer/lightPool.js';
+import { createAtmosphereParticles } from './renderer/atmosphereParticles.js';
 import { createProceduralTextures } from './textures/proceduralTextures.js';
 import { createRoadAndDrainage } from './world/roadAndDrainage.js';
 import { createHousesAndFences } from './world/houses.js';
@@ -219,6 +220,9 @@ async function init() {
   });
   scene.add(eastCar.group);
 
+  // Lightweight 2-draw-call GPU atmospheric particles (rain drizzle, swirling sakura petals, night fireflies!)
+  const particles = createAtmosphereParticles(scene);
+
   hud.setLoading(94, 'Compiling HDR Auto-Exposure & Bodycam post-processing...');
   await new Promise((r) => requestAnimationFrame(r));
 
@@ -240,9 +244,10 @@ async function init() {
 
     housesSystem.setNightFactor(currentNightFactor);
     utilitiesSystem.setNightFactor(currentNightFactor);
-    townSystem.setNightFactor(currentNightFactor);
+    townSystem.setNightFactor(currentNightFactor, preset.key);
     carSystem.setNightFactor(currentNightFactor);
     eastCar.setNightFactor(currentNightFactor);
+    particles.setTimeOfDay(preset.key);
 
     postProcessor.setConfig({
       keyValue: preset.post.keyValue,
@@ -409,8 +414,8 @@ async function init() {
   renderer.shadowMap.autoUpdate = false;
   renderer.shadowMap.needsUpdate = true;
 
-  // Hide all road/gutter/canal planes during planar reflection pass
-  const hiddenDuringReflection = [roadSystem.group, townSystem.roadGroup];
+  // Hide road/gutter planes & particles during planar reflection pass
+  const hiddenDuringReflection = [roadSystem.group, townSystem.roadGroup, particles.group];
   let lastTime = performance.now();
   let elapsed = 0;
 
@@ -432,9 +437,11 @@ async function init() {
 
     if (skyEnv.update) skyEnv.update(elapsed);
     if (roadSystem.update) roadSystem.update(elapsed);
+    if (townSystem.update) townSystem.update(elapsed);
     if (utilitiesSystem.update) utilitiesSystem.update(elapsed);
     if (propsSystem.update) propsSystem.update(elapsed);
     if (carSystem.update) carSystem.update(elapsed);
+    particles.update(elapsed, camera.position);
 
     planarReflection.update(scene, camera, hiddenDuringReflection);
     postProcessor.render(scene, camera, dt);
