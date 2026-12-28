@@ -5,6 +5,7 @@ import { createPlanarReflection } from './renderer/planarReflection.js';
 import { createPostProcessor } from './renderer/postProcessing.js';
 import { createLightPool } from './renderer/lightPool.js';
 import { createAtmosphereParticles } from './renderer/atmosphereParticles.js';
+import { createAtmosphereAccents } from './renderer/atmosphereAccents.js';
 import { createProceduralTextures } from './textures/proceduralTextures.js';
 import { createRoadAndDrainage } from './world/roadAndDrainage.js';
 import { createHousesAndFences } from './world/houses.js';
@@ -13,7 +14,16 @@ import { createPropsAndFoliage } from './world/propsAndFoliage.js';
 import { createTownDistrict } from './world/townDistrict.js';
 import { createLivingWorld } from './world/livingWorld.js';
 import { createDistantCar } from './world/car.js';
+import { createRoadDetails } from './world/details/roadDetails.js';
+import { createTownFloraDetails } from './world/details/floraCraft.js';
+import { createCanalDetails } from './world/details/canalCraft.js';
+import { createShrineDetails } from './world/details/shrineCraft.js';
+import { createShopfrontDetails } from './world/details/shopfrontCraft.js';
+import { createStreetProps } from './world/details/streetProps.js';
+import { createFacadeAccents } from './world/details/facadeAccents.js';
+import { createSkylineDetails } from './world/details/skylineDetail.js';
 import { batchStaticGroup } from './world/optimizeStaticGroup.js';
+import { createRng } from './roadPath.js';
 import { createFirstPersonController } from './controls/firstPersonController.js';
 import { createHud } from './controls/hud.js';
 import { createMusicPlayer } from './audio/musicPlayer.js';
@@ -24,24 +34,24 @@ const QUALITY_PRESETS = {
     label: 'Fast',
     maxDprDesktop: 1.0,
     maxDprMobile: 1.25,
-    maxPixels: 1050000,
+    maxPixels: 980000,
     msaaSamples: 0,
     reflectionEnabled: true,
-    reflectionScale: 0.25,
-    reflectionMaxDim: 400,
-    reflectionInterval: 1,
+    reflectionScale: 0.24,
+    reflectionMaxDim: 384,
+    reflectionInterval: 3,
     bloomLevelsActive: 1,
   },
   balanced: {
     label: 'Balanced',
     maxDprDesktop: 1.0,
     maxDprMobile: 1.5,
-    maxPixels: 1380000,
+    maxPixels: 1280000,
     msaaSamples: 0,
     reflectionEnabled: true,
-    reflectionScale: 0.34,
-    reflectionMaxDim: 512,
-    reflectionInterval: 1,
+    reflectionScale: 0.28,
+    reflectionMaxDim: 448,
+    reflectionInterval: 2,
     bloomLevelsActive: 2,
   },
   high: {
@@ -193,26 +203,70 @@ async function init() {
   scene.add(roadSystem.group);
 
   const housesSystem = createHousesAndFences(textures, lightPool);
-  batchStaticGroup(housesSystem.group, { chunkSize: 28 });
-  scene.add(housesSystem.group);
 
   hud.setLoading(76, 'Expanding Shotengai shops, canal bridge, Torii shrine & skyline...');
   await new Promise((r) => requestAnimationFrame(r));
   const townSystem = createTownDistrict(textures, roadSystem.roadMaterial, lightPool);
-  batchStaticGroup(townSystem.staticGroup, { chunkSize: 32 });
+  // Preserve wet road shader planes (which use custom aRoadCoord attribute) while batching all 70+ crosswalk/dash/manhole decals!
+  townSystem.roadGroup.traverse((child) => {
+    if (child.isMesh && child.material === roadSystem.roadMaterial) {
+      child.userData.noMerge = true;
+    }
+  });
+  batchStaticGroup(townSystem.roadGroup, { chunkSize: 0, disposeSourceGeometries: true });
   scene.add(townSystem.roadGroup);
-  scene.add(townSystem.staticGroup);
 
   const utilitiesSystem = createUtilities(textures, housesSystem.houseDropAnchors, lightPool);
-  batchStaticGroup(utilitiesSystem.group, { chunkSize: 28 });
-  scene.add(utilitiesSystem.group);
+
+  // Unified primary architectural group (reflected in puddles, globally merged with vertex-color solid-material collapse!)
+  const reflectionStaticRoot = new THREE.Group();
+  reflectionStaticRoot.name = 'reflectionStaticRoot';
+  reflectionStaticRoot.add(housesSystem.group);
+  reflectionStaticRoot.add(townSystem.staticGroup);
+  reflectionStaticRoot.add(utilitiesSystem.group);
+  batchStaticGroup(reflectionStaticRoot, { chunkSize: 0, disposeSourceGeometries: true });
+  scene.add(reflectionStaticRoot);
 
   const propsSystem = createPropsAndFoliage(textures, housesSystem.propZones);
-  batchStaticGroup(propsSystem.group, { chunkSize: 28 });
-  scene.add(propsSystem.group);
 
-  // Main alley car + East Avenue parked town car (both using LightPool for 60 FPS!)
+  // 15-Specialist Modular Urban, Flora, Canal, Shrine, Shopfront, Facade & Skyline Detail Overhaul
+  hud.setLoading(86, 'Crafting Japanese road markings, flora, shrine, shopfronts & skyline...');
+  await new Promise((r) => requestAnimationFrame(r));
+
+  const roadDetails = createRoadDetails(textures, createRng(5419));
+  scene.add(roadDetails.roadGroup);
+
+  const floraDetails = createTownFloraDetails(textures, createRng(6123));
+  const canalDetails = createCanalDetails(textures, createRng(6451));
+  scene.add(canalDetails.group);
+
+  const shrineDetails = createShrineDetails(textures, createRng(6789), lightPool);
+  const shopfrontDetails = createShopfrontDetails(textures, createRng(7103), lightPool);
+  const streetPropsDetails = createStreetProps(textures, createRng(5821), lightPool);
+  const facadeAccents = createFacadeAccents(textures, createRng(7421));
+
+  // Unified secondary static detail group (hidden from planar reflections, globally merged with vertex-color solid-material collapse!)
+  const detailStaticRoot = new THREE.Group();
+  detailStaticRoot.name = 'detailStaticRoot';
+  detailStaticRoot.add(propsSystem.group);
+  detailStaticRoot.add(roadDetails.staticGroup);
+  detailStaticRoot.add(floraDetails.group);
+  detailStaticRoot.add(shrineDetails.group);
+  detailStaticRoot.add(shopfrontDetails.group);
+  detailStaticRoot.add(streetPropsDetails.group);
+  detailStaticRoot.add(facadeAccents.group);
+  batchStaticGroup(detailStaticRoot, { chunkSize: 0, disposeSourceGeometries: true });
+  scene.add(detailStaticRoot);
+
+  const skylineDetails = createSkylineDetails(textures, createRng(7907));
+  scene.add(skylineDetails.group);
+
+  // Main alley car + East Avenue parked town car (parked wheels merged too -> ~9 DC each!)
   const carSystem = createDistantCar(textures, { lightPool });
+  carSystem.group.traverse((o) => {
+    if (o.isGroup) o.userData.noMerge = false;
+  });
+  batchStaticGroup(carSystem.group, { chunkSize: 0, disposeSourceGeometries: true });
   scene.add(carSystem.group);
 
   const eastCar = createDistantCar(textures, {
@@ -222,14 +276,20 @@ async function init() {
     paintColor: 0x3b4856,
     lightPool,
   });
+  eastCar.group.traverse((o) => {
+    if (o.isGroup) o.userData.noMerge = false;
+  });
+  batchStaticGroup(eastCar.group, { chunkSize: 0, disposeSourceGeometries: true });
   scene.add(eastCar.group);
 
-  // Lightweight living town: walking pedestrians with umbrellas, cruising cars, koi fish, birds, cats, flags & steam!
+  // Lightweight living town: organic sculpted men/women walkers, cruising cars, koi, crows, cats, flags & steam!
   const livingWorld = createLivingWorld(textures, lightPool);
   scene.add(livingWorld.group);
 
-  // Lightweight 2-draw-call GPU atmospheric particles (rain drizzle, swirling sakura petals, night fireflies!)
+  // Lightweight GPU atmospheric particles + Fresnel volumetric lamp cones, wet light pools, canal mist & sun shafts!
   const particles = createAtmosphereParticles(scene);
+  const atmosphereAccents = createAtmosphereAccents(textures);
+  scene.add(atmosphereAccents.group);
 
   hud.setLoading(94, 'Compiling HDR Auto-Exposure & Bodycam post-processing...');
   await new Promise((r) => requestAnimationFrame(r));
@@ -253,10 +313,17 @@ async function init() {
     housesSystem.setNightFactor(currentNightFactor);
     utilitiesSystem.setNightFactor(currentNightFactor);
     townSystem.setNightFactor(currentNightFactor, preset.key);
+    canalDetails.setNightFactor(currentNightFactor, preset.key);
+    shrineDetails.setNightFactor(currentNightFactor);
+    shopfrontDetails.setNightFactor(currentNightFactor);
+    streetPropsDetails.setNightFactor(currentNightFactor);
+    skylineDetails.setNightFactor(currentNightFactor);
     carSystem.setNightFactor(currentNightFactor);
     eastCar.setNightFactor(currentNightFactor);
     livingWorld.setTimeOfDay(preset.key, currentNightFactor);
     particles.setTimeOfDay(preset.key);
+    atmosphereAccents.setTimeOfDay(preset.key);
+    if (musicPlayer) musicPlayer.setTimeOfDay(preset.key);
 
     postProcessor.setConfig({
       keyValue: preset.post.keyValue,
@@ -381,20 +448,28 @@ async function init() {
     setQuality: (q) => applyQualityPreset(q),
     getQuality: () => currentQualityKey,
     getExposure: () => postProcessor.getExposure(),
-    getStats: () => ({
-      calls: renderer.info.render.calls,
-      triangles: renderer.info.render.triangles,
-      geometries: renderer.info.memory.geometries,
-      textures: renderer.info.memory.textures,
-      quality: currentQualityKey,
-      timeOfDay: currentTimeKey,
-      pooledLights: lightPool.anchors.length,
-      pixelRatio: renderer.getPixelRatio(),
-      renderSize: [
-        Math.round(renderer.domElement.width),
-        Math.round(renderer.domElement.height),
-      ],
-    }),
+    getStats: () => {
+      const mainStats = postProcessor.getStats();
+      const reflStats = planarReflection.getStats();
+      return {
+        calls: mainStats.calls + reflStats.calls,
+        sceneCalls: mainStats.calls,
+        reflectionCalls: reflStats.calls,
+        triangles: mainStats.triangles + reflStats.triangles,
+        sceneTriangles: mainStats.triangles,
+        reflectionTriangles: reflStats.triangles,
+        geometries: renderer.info.memory.geometries,
+        textures: renderer.info.memory.textures,
+        quality: currentQualityKey,
+        timeOfDay: currentTimeKey,
+        pooledLights: lightPool.anchors.length,
+        pixelRatio: renderer.getPixelRatio(),
+        renderSize: [
+          Math.round(renderer.domElement.width),
+          Math.round(renderer.domElement.height),
+        ],
+      };
+    },
     scene,
     camera,
     renderer,
@@ -406,7 +481,17 @@ async function init() {
     townSystem,
     utilitiesSystem,
     propsSystem,
+    roadDetails,
+    floraDetails,
+    canalDetails,
+    shrineDetails,
+    shopfrontDetails,
+    streetPropsDetails,
+    facadeAccents,
+    skylineDetails,
+    atmosphereAccents,
     carSystem,
+    livingWorld,
     controller,
     musicPlayer,
     ready: true,
@@ -426,8 +511,18 @@ async function init() {
   renderer.shadowMap.autoUpdate = false;
   renderer.shadowMap.needsUpdate = true;
 
-  // Hide road/gutter planes & particles during planar reflection pass
-  const hiddenDuringReflection = [roadSystem.group, townSystem.roadGroup, particles.group];
+  // Hide road/gutter planes, decals, fine micro-props, livingWorld walkers/fauna, particles & additive accents during low-res planar reflection pass
+  // (Big architectural silhouettes: sky, clouds, houses, town buildings, lamps, utility poles, skyline, train & parked cars reflect cleanly at high FPS!)
+  const hiddenDuringReflection = [
+    roadSystem.group,
+    townSystem.roadGroup,
+    roadDetails.roadGroup,
+    detailStaticRoot,
+    canalDetails.group,
+    livingWorld.group,
+    particles.group,
+    atmosphereAccents.group,
+  ];
   let lastTime = performance.now();
   let elapsed = 0;
 
@@ -440,7 +535,7 @@ async function init() {
 
     controller.update(dt);
 
-    // Dynamically assign the 6 GPU PointLights to the 6 nearest town lamps/lanterns!
+    // Dynamically assign the 8 GPU PointLights to the 8 nearest town lamps/lanterns!
     lightPool.update(camera.position, currentNightFactor);
 
     if (skyEnv.skyMesh) {
@@ -452,14 +547,21 @@ async function init() {
     if (townSystem.update) townSystem.update(elapsed);
     if (utilitiesSystem.update) utilitiesSystem.update(elapsed);
     if (propsSystem.update) propsSystem.update(elapsed);
+    if (canalDetails.update) canalDetails.update(elapsed);
+    if (facadeAccents.update) facadeAccents.update(elapsed);
+    if (skylineDetails.update) skylineDetails.update(elapsed);
     if (carSystem.update) carSystem.update(elapsed);
     livingWorld.update(elapsed, dt, camera.position);
     particles.update(elapsed, camera.position);
+    atmosphereAccents.update(elapsed);
 
     planarReflection.update(scene, camera, hiddenDuringReflection);
     postProcessor.render(scene, camera, dt);
 
-    const district = getDistrictName(camera.position.x, camera.position.z);
+    const district =
+      camera.position.y > 7.5
+        ? 'Roji Skyline Overlook'
+        : getDistrictName(camera.position.x, camera.position.z);
     hud.update(dt, postProcessor.getExposure(), district);
 
     if (freezeFramesLeft > 0) {

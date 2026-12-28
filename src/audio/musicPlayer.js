@@ -1,9 +1,12 @@
+import { createTownAmbientLayers } from './ambientLayers.js';
+
 /**
- * Free-use Japanese BGM + soft procedural Post-Rain Ambience player:
+ * Free-use Japanese BGM + time-of-day procedural Post-Rain & Town Ambience player:
  * Bundled CC BY 4.0 tracks by Kevin MacLeod (incompetech.com):
  * - "Senbazuru" (Koto, Flute, Cello, warm atmospheric Japanese soundscape)
  * - "Ishikari Lore" (Traditional Japanese Koto, Flute & Percussion)
- * Plus a lightweight Web Audio pink-noise rain patter soundscape so the town sounds alive!
+ * Plus Web Audio pink-noise rain bed & time-of-day procedural Japanese ambient layers
+ * (pagi birdsong/breeze, siang cicadas/furin, senja eave drips, malam canal trickle).
  */
 export const JAPANESE_TRACKS = [
   {
@@ -25,6 +28,7 @@ export function createMusicPlayer(onStateChange) {
   let isPlaying = false;
   let rainEnabled = false;
   let volume = 0.48;
+  let currentTimeOfDay = 'senja';
 
   const audio = new Audio();
   audio.preload = 'none';
@@ -33,9 +37,10 @@ export function createMusicPlayer(onStateChange) {
   audio.crossOrigin = 'anonymous';
   audio.src = JAPANESE_TRACKS[trackIndex].src;
 
-  // Lightweight procedural Web Audio post-rain drizzle soundscape
+  // Lightweight procedural Web Audio post-rain drizzle + time-of-day ambient layers
   let audioCtx = null;
   let rainGain = null;
+  let ambientLayers = null;
 
   function ensureRainAudio() {
     if (audioCtx) return;
@@ -80,13 +85,37 @@ export function createMusicPlayer(onStateChange) {
     filter.connect(rainGain);
     rainGain.connect(audioCtx.destination);
     src.start();
+
+    ambientLayers = createTownAmbientLayers(audioCtx, audioCtx.destination);
+    ambientLayers.setTimeOfDay(currentTimeOfDay);
+    ambientLayers.setVolume(volume);
+    ambientLayers.setEnabled(rainEnabled);
   }
 
   function updateRainGain() {
     if (!audioCtx || !rainGain) return;
     const now = audioCtx.currentTime;
+    // Scale rain patter naturally by time-of-day (dry siang = whisper, senja/malam = soft post-rain drizzle) and master volume
+    const todRainFactor =
+      currentTimeOfDay === 'siang' ? 0.12 :
+      currentTimeOfDay === 'pagi' ? 0.45 :
+      currentTimeOfDay === 'malam' ? 0.92 :
+      0.85;
+    const target = rainEnabled ? 0.24 * todRainFactor * Math.max(0.2, volume * 1.4) : 0.0;
     rainGain.gain.cancelScheduledValues(now);
-    rainGain.gain.setTargetAtTime(rainEnabled ? 0.22 : 0.0, now, 0.25);
+    rainGain.gain.setTargetAtTime(target, now, 0.28);
+    if (ambientLayers) {
+      ambientLayers.setVolume(volume);
+      ambientLayers.setEnabled(rainEnabled);
+    }
+  }
+
+  function setTimeOfDay(key) {
+    currentTimeOfDay = key || 'senja';
+    if (ambientLayers) {
+      ambientLayers.setTimeOfDay(currentTimeOfDay);
+    }
+    updateRainGain();
   }
 
   function notify() {
@@ -172,12 +201,17 @@ export function createMusicPlayer(onStateChange) {
   function setVolume(v) {
     volume = Math.max(0, Math.min(1, v));
     audio.volume = volume;
+    updateRainGain();
     notify();
   }
 
   function dispose() {
     audio.pause();
     audio.src = '';
+    if (ambientLayers) {
+      ambientLayers.dispose();
+      ambientLayers = null;
+    }
     if (audioCtx) {
       audioCtx.close().catch(() => {});
     }
@@ -192,7 +226,8 @@ export function createMusicPlayer(onStateChange) {
     toggleRain,
     nextTrack,
     setVolume,
-    getState: () => ({ isPlaying, rainEnabled, track: JAPANESE_TRACKS[trackIndex], trackIndex, volume }),
+    setTimeOfDay,
+    getState: () => ({ isPlaying, rainEnabled, track: JAPANESE_TRACKS[trackIndex], trackIndex, volume, timeOfDay: currentTimeOfDay }),
     dispose,
   };
 }

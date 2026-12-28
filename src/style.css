@@ -330,7 +330,7 @@ body {
 @media (pointer: coarse), (max-width: 768px) {
   .mobile-joystick {
     display: flex;
-    bottom: calc(max(12px, env(safe-area-inset-bottom)) + 114px);
+    bottom: calc(max(12px, env(safe-area-inset-bottom)) + 128px);
   }
 
   .panel-header {
@@ -407,8 +407,16 @@ body {
   }
 
   .preset-bar button {
-    padding: 6px 10px;
+    padding: 7px 11px;
+    min-height: 32px;
     font-size: 11px;
+  }
+
+  .time-bar button,
+  .music-bar button {
+    min-height: 32px;
+    min-width: 32px;
+    padding: 5px 9px;
   }
 }
 
@@ -418,22 +426,22 @@ body {
   }
 }
 
-/* Mobile landscape: keep joystick comfortably tucked without crowding */
+/* Mobile landscape: keep joystick comfortably above controls panel with zero overlap */
 @media (pointer: coarse) and (max-height: 480px) {
   .mobile-joystick {
-    bottom: calc(max(8px, env(safe-area-inset-bottom)) + 66px);
-    width: 96px;
-    height: 96px;
+    bottom: calc(max(8px, env(safe-area-inset-bottom)) + 108px);
+    width: 92px;
+    height: 92px;
   }
 
   .joystick-ring {
-    width: 82px;
-    height: 82px;
+    width: 78px;
+    height: 78px;
   }
 
   .joystick-knob {
-    width: 34px;
-    height: 34px;
+    width: 32px;
+    height: 32px;
   }
 
   .touch-hints {

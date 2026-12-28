@@ -130,6 +130,8 @@ export function createPlanarReflection(renderer, options = {}) {
 
   let frameCounter = 0;
   let forceNext = true;
+  let lastCalls = 0;
+  let lastTriangles = 0;
 
   function applyResize() {
     const dims = computeTargetDims(lastViewW, lastViewH);
@@ -193,6 +195,8 @@ export function createPlanarReflection(renderer, options = {}) {
     frameCounter++;
     const effectiveInterval = isMoving ? updateInterval : Math.max(3, updateInterval * 2);
     if (!forceNext && frameCounter % effectiveInterval !== 0) {
+      lastCalls = 0;
+      lastTriangles = 0;
       return;
     }
     forceNext = false;
@@ -276,6 +280,8 @@ export function createPlanarReflection(renderer, options = {}) {
     renderer.setRenderTarget(renderTarget);
     renderer.clear();
     renderer.render(scene, virtualCamera);
+    lastCalls = renderer.info.render.calls;
+    lastTriangles = renderer.info.render.triangles;
 
     // 2) Separable Gaussian blur pass (slightly stronger vertically for wet asphalt streak stretch)
     blurMat.uniforms.tInput.value = renderTarget.texture;
@@ -306,6 +312,10 @@ export function createPlanarReflection(renderer, options = {}) {
     blurMat.dispose();
   }
 
+  function getStats() {
+    return { calls: lastCalls, triangles: lastTriangles };
+  }
+
   return {
     renderTarget,
     blurredTarget,
@@ -314,6 +324,7 @@ export function createPlanarReflection(renderer, options = {}) {
     setSize,
     configure,
     isEnabled,
+    getStats,
     dispose,
   };
 }

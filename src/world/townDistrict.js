@@ -71,8 +71,8 @@ function createVendingDisplayTexture(isRed) {
   const ctx = c.getContext('2d');
   ctx.fillStyle = isRed ? '#2a1212' : '#122234';
   ctx.fillRect(0, 0, 128, 192);
-  // Crisp balanced showcase backing (not pure white so drinks stay sharp & colorful under HDR bloom!)
-  ctx.fillStyle = '#c8d6e4';
+  // Crisp balanced showcase backing (calibrated so drinks stay sharp & colorful under HDR bloom at all times of day!)
+  ctx.fillStyle = '#8b99aa';
   ctx.fillRect(10, 14, 108, 108);
   const colors = ['#d92e22', '#1d6bc2', '#26964e', '#e5a41c', '#3c495a', '#1b8ea8'];
   for (let row = 0; row < 3; row++) {
@@ -533,7 +533,7 @@ export function createTownDistrict(textures = {}, roadMaterial, lightPool = null
   // =========================================================================
   // 1. RICH SHARED MATERIALS
   // =========================================================================
-  // High-relief PBR wall palette: plaster panels, charred/aged cedar cladding, and wet glazed Japanese ceramic tiles!
+  // High-relief PBR wall palette: plaster panels, charred/aged cedar cladding, wet glazed ceramic tiles, corrugated totan & Kyoto namako-kabe!
   const wallMats = [
     makeTiledMat(textures.plasterWarm, 2.2, 1.0, { color: 0xb6ada0, roughness: 1.0, normalScale: new THREE.Vector2(2.3, 2.3) }),
     makeTiledMat(textures.plasterGrey, 2.2, 1.0, { color: 0xa6acb6, roughness: 1.0, normalScale: new THREE.Vector2(2.3, 2.3) }),
@@ -542,6 +542,8 @@ export function createTownDistrict(textures = {}, roadMaterial, lightPool = null
     makeTiledMat(textures.woodPlankAged, 2.6, 1.0, { color: 0xc0b6ac, roughness: 1.0, normalScale: new THREE.Vector2(2.4, 2.4) }),
     makeTiledMat(textures.tileWallWarm, 2.4, 1.1, { color: 0xc4b8ac, roughness: 1.0, normalScale: new THREE.Vector2(2.3, 2.3) }),
     makeTiledMat(textures.tileWallSlate, 2.4, 1.1, { color: 0xbac2cc, roughness: 1.0, normalScale: new THREE.Vector2(2.3, 2.3) }),
+    makeTiledMat(textures.corrugatedMetal || textures.rustyMetal, 2.4, 1.2, { color: 0xb8bec6, roughness: 0.86, metalness: 0.34, normalScale: new THREE.Vector2(2.4, 2.4) }),
+    makeTiledMat(textures.namakoWall || textures.plasterWarm, 2.4, 1.2, { color: 0xd0cec8, roughness: 0.94, normalScale: new THREE.Vector2(2.4, 2.4) }),
   ];
   const roofMat = makeTiledMat(textures.kawaraTile, 3.2, 2.2, {
     color: 0x2d3441,
@@ -567,6 +569,12 @@ export function createTownDistrict(textures = {}, roadMaterial, lightPool = null
     roughness: 0.72,
     metalness: 0.28,
   });
+  const shopShutterMat = makeTiledMat(textures.shopShutter || textures.rustyMetal, 1.4, 1.0, {
+    color: 0xaab2bc,
+    roughness: 0.70,
+    metalness: 0.44,
+    normalScale: new THREE.Vector2(2.4, 2.4),
+  });
   const acMetalMat = makeTiledMat(textures.rustyMetal, 1.0, 1.0, {
     color: 0xa49e94,
     roughness: 0.78,
@@ -587,8 +595,10 @@ export function createTownDistrict(textures = {}, roadMaterial, lightPool = null
     metalness: 0.65,
   });
   const vermilionMat = new THREE.MeshStandardMaterial({
-    color: 0xb82e1e,
-    roughness: 0.56,
+    color: 0xc22a1c,
+    normalMap: textures.woodPlankAged?.normalMap || null,
+    normalScale: new THREE.Vector2(0.32, 0.32),
+    roughness: 0.44,
     metalness: 0.04,
   });
   const norenBlueMat = new THREE.MeshStandardMaterial({
@@ -609,9 +619,10 @@ export function createTownDistrict(textures = {}, roadMaterial, lightPool = null
     color: 0x764228,
     roughness: 0.88,
   });
-  const stoneShrineMat = makeTiledMat(textures.concreteGutter, 2.2, 2.2, {
-    color: 0x83857e,
-    roughness: 0.90,
+  const stoneShrineMat = makeTiledMat(textures.stoneMasonry || textures.concreteGutter, 2.6, 2.0, {
+    color: 0x9ea29c,
+    roughness: 0.94,
+    normalScale: new THREE.Vector2(2.3, 2.3),
   });
   const warningWrapMat = new THREE.MeshStandardMaterial({
     map: createWarningWrapTexture(),
@@ -746,30 +757,48 @@ export function createTownDistrict(textures = {}, roadMaterial, lightPool = null
   const vendBlueTex = createVendingDisplayTexture(false);
   const vendRedTex = createVendingDisplayTexture(true);
   const vendBlueMat = new THREE.MeshStandardMaterial({
+    color: 0x9aa4b2,
     map: vendBlueTex,
-    emissive: new THREE.Color(0xcde8ff),
+    emissive: new THREE.Color(0xbce0ff),
     emissiveMap: vendBlueTex,
-    emissiveIntensity: 0.78,
-    roughness: 0.22,
+    emissiveIntensity: 0.48,
+    roughness: 0.26,
   });
   const vendRedMat = new THREE.MeshStandardMaterial({
+    color: 0xa49c96,
     map: vendRedTex,
-    emissive: new THREE.Color(0xffdfd0),
+    emissive: new THREE.Color(0xffd6c2),
     emissiveMap: vendRedTex,
-    emissiveIntensity: 0.75,
-    roughness: 0.22,
+    emissiveIntensity: 0.46,
+    roughness: 0.26,
   });
 
-  // Rich detailed Japanese skyline apartment/office facade material (NOT flat grey boxes!)
+  // 4 distinct Japanese skyline apartment/office facade variants (varied tints, UV offsets & window warmth!)
   const skylineTex = createSkylineFacadeTextures();
-  const skylineTowerMat = new THREE.MeshStandardMaterial({
-    color: 0xb6bcc6,
-    map: skylineTex.map,
-    emissive: new THREE.Color(0xffc988),
-    emissiveMap: skylineTex.emissiveMap,
-    emissiveIntensity: 1.6,
-    roughness: 0.72,
-    metalness: 0.14,
+  const skylineVariants = [
+    { color: 0xb6bcc6, emissive: 0xffc988, ox: 0.0, oy: 0.0, rx: 1.0, ry: 1.0, rough: 0.72 },
+    { color: 0x9aa8ba, emissive: 0xffe4b8, ox: 0.31, oy: 0.17, rx: 1.25, ry: 1.15, rough: 0.56 },
+    { color: 0xc2b5a4, emissive: 0xffb874, ox: 0.63, oy: 0.41, rx: 0.85, ry: 1.0, rough: 0.78 },
+    { color: 0x8e96a0, emissive: 0xd8ecff, ox: 0.19, oy: 0.73, rx: 1.1, ry: 1.3, rough: 0.62 },
+  ];
+  const skylineTowerMats = skylineVariants.map((sv) => {
+    const mMap = skylineTex.map.clone();
+    mMap.offset.set(sv.ox, sv.oy);
+    mMap.repeat.set(sv.rx, sv.ry);
+    mMap.needsUpdate = true;
+    const eMap = skylineTex.emissiveMap.clone();
+    eMap.offset.set(sv.ox, sv.oy);
+    eMap.repeat.set(sv.rx, sv.ry);
+    eMap.needsUpdate = true;
+    return new THREE.MeshStandardMaterial({
+      color: sv.color,
+      map: mMap,
+      emissive: new THREE.Color(sv.emissive),
+      emissiveMap: eMap,
+      emissiveIntensity: 1.6,
+      roughness: sv.rough,
+      metalness: 0.16,
+    });
   });
   const towerRedMat = new THREE.MeshStandardMaterial({
     color: 0xc23828,
@@ -933,25 +962,39 @@ export function createTownDistrict(textures = {}, roadMaterial, lightPool = null
   // 3. DETAILED PROPS, TREES, UTILITY POLES, TRAFFIC LIGHTS & BUILDINGS
   // =========================================================================
   function addSmallAC(parent, x, y, z) {
+    // Twin concrete mounting blocks (kuro-burokku) seated solidly on ground y
+    for (const fx of [-0.24, 0.24]) {
+      const foot = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.08, 0.34), concreteMat);
+      foot.position.set(x + fx, y + 0.04, z);
+      parent.add(foot);
+    }
     const ac = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.54, 0.28), acMetalMat);
-    ac.position.set(x, y + 0.34, z);
+    ac.position.set(x, y + 0.35, z);
     ac.castShadow = true;
     parent.add(ac);
     const fan = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.03, 10), darkMetalMat);
     fan.rotation.x = Math.PI * 0.5;
-    fan.position.set(x - 0.1, y + 0.34, z + 0.14);
+    fan.position.set(x - 0.1, y + 0.35, z + 0.145);
     parent.add(fan);
+    // Insulated copper conduit pipe entering wall behind unit
+    const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.58, 6), concreteMat);
+    pipe.position.set(x + 0.34, y + 0.58, z - 0.10);
+    parent.add(pipe);
   }
 
   function addPottedCluster(parent, x, z) {
     for (let i = 0; i < 2; i++) {
-      const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.09, 0.24, 7), terracottaMat);
-      pot.position.set(x + i * 0.30, 0.12, z + (i % 2) * 0.08);
+      const px = x + i * 0.30;
+      const pz = z + (i % 2) * 0.08;
+      const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.09, 0.24, 8), terracottaMat);
+      pot.position.set(px, 0.12, pz);
       parent.add(pot);
-      const bush = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.50), broadLeafMat);
-      bush.position.set(x + i * 0.30, 0.40, z + (i % 2) * 0.08);
-      bush.rotation.y = i * 1.1;
-      parent.add(bush);
+      for (let c = 0; c < 3; c++) {
+        const bush = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.46), broadLeafMat);
+        bush.position.set(px, 0.38, pz);
+        bush.rotation.y = i * 1.1 + c * (Math.PI / 3);
+        parent.add(bush);
+      }
     }
   }
 
@@ -1304,15 +1347,27 @@ export function createTownDistrict(textures = {}, roadMaterial, lightPool = null
     const h1 = 2.85;
     const h2 = isShowaBiru ? 5.2 + rng() * 1.4 : Math.max(2.1, h - h1);
     const totalH = h1 + h2;
-    const lowerMat =
-      isShop && rng() < 0.52
-        ? wallMats[5 + Math.floor(rng() * 2)]
+    const lowerRoll = rng();
+    const lowerMat = isShop
+      ? lowerRoll < 0.44
+        ? wallMats[5 + Math.floor(rng() * 2)] // glazed ceramic tiles
+        : lowerRoll < 0.66
+          ? wallMats[8] // traditional Kyoto namako-kabe diamond plaster
+          : wallMats[Math.floor(rng() * 3)]
+      : lowerRoll < 0.24
+        ? wallMats[8] // namako-kabe lower base
         : wallMats[Math.floor(rng() * 3)];
+
+    const upperRoll = rng();
     const upperMat = isShowaBiru
-      ? wallMats[5 + Math.floor(rng() * 2)]
-      : rng() < 0.50
-        ? wallMats[3 + Math.floor(rng() * 2)]
-        : wallMats[Math.floor(rng() * 3)];
+      ? upperRoll < 0.62
+        ? wallMats[5 + Math.floor(rng() * 2)]
+        : wallMats[7] // weathered Showa corrugated totan cladding
+      : upperRoll < 0.36
+        ? wallMats[3 + Math.floor(rng() * 2)] // dark/aged cedar siding
+        : upperRoll < 0.60
+          ? wallMats[7] // corrugated metal totan upper story
+          : wallMats[Math.floor(rng() * 3)];
 
     // Concrete foundation plinth
     const plinth = new THREE.Mesh(new THREE.BoxGeometry(w + 0.08, 0.36, d + 0.08), concreteMat);
@@ -1332,6 +1387,9 @@ export function createTownDistrict(textures = {}, roadMaterial, lightPool = null
     floor2.receiveShadow = true;
     g.add(floor2);
 
+    const f2HalfW = (w - 0.12) * 0.5;
+    const f2FrontZ = (d - 0.15) * 0.5 - 0.05;
+
     // Dark timber belt course wrapping front AND side walls + corner pilasters
     const belt = new THREE.Mesh(new THREE.BoxGeometry(w + 0.14, 0.14, d + 0.10), darkWoodMat);
     belt.position.set(0, 0.24 + h1, 0);
@@ -1342,14 +1400,15 @@ export function createTownDistrict(textures = {}, roadMaterial, lightPool = null
         pilaster.position.set(sx * (w * 0.5 - 0.01), totalH * 0.5 + 0.1, sz * (d * 0.5 - 0.01));
         g.add(pilaster);
       }
+      // Seated flush on floor2 side wall (f2HalfW) so zero floating gap!
       const sideFrame = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.06, 1.28), darkWoodMat);
-      sideFrame.position.set(sx * (w * 0.5 - 0.035), 0.24 + h1 + 1.3, 0.4);
+      sideFrame.position.set(sx * (f2HalfW + 0.025), 0.24 + h1 + 1.3, 0.35);
       g.add(sideFrame);
       const sideWin = new THREE.Mesh(
         new THREE.PlaneGeometry(1.14, 0.92),
         rng() < 0.38 ? winSoftMat : winDarkMat
       );
-      sideWin.position.set(sx * (w * 0.5 + 0.002), 0.24 + h1 + 1.3, 0.4);
+      sideWin.position.set(sx * (f2HalfW + 0.058), 0.24 + h1 + 1.3, 0.35);
       sideWin.rotation.y = sx * Math.PI * 0.5;
       g.add(sideWin);
     }
@@ -1359,15 +1418,19 @@ export function createTownDistrict(textures = {}, roadMaterial, lightPool = null
       const parapet = new THREE.Mesh(new THREE.BoxGeometry(w + 0.12, 0.58, d + 0.12), concreteMat);
       parapet.position.set(0, 0.24 + totalH + 0.26, -0.04);
       g.add(parapet);
-      const roofUnit = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.95, 1.2), acMetalMat);
+      const roofUnit = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.95, 1.2), wallMats[7]);
       roofUnit.position.set(w * 0.2, 0.24 + totalH + 0.8, -0.6);
       g.add(roofUnit);
-      // 3rd floor horizontal ribbon window
+      // 3rd floor horizontal ribbon window seated flush on floor2FrontZ
+      const f3W = Math.min(w * 0.68, 3.2);
+      const f3Frame = new THREE.Mesh(new THREE.BoxGeometry(f3W + 0.12, 1.28, 0.08), darkMetalMat);
+      f3Frame.position.set(0, 0.24 + h1 + h2 * 0.76, f2FrontZ + 0.03);
+      g.add(f3Frame);
       const f3Win = new THREE.Mesh(
-        new THREE.PlaneGeometry(Math.min(w * 0.68, 3.2), 1.18),
+        new THREE.PlaneGeometry(f3W, 1.16),
         rng() < 0.5 ? winSoftMat : winDarkMat
       );
-      f3Win.position.set(0, 0.24 + h1 + h2 * 0.76, d * 0.5 - 0.03);
+      f3Win.position.set(0, 0.24 + h1 + h2 * 0.76, f2FrontZ + 0.074);
       g.add(f3Win);
     } else {
       // Enclosed Kawara gabled roof (with solid triangular gable wall filler — ZERO hollow black gaps!)
@@ -1403,6 +1466,21 @@ export function createTownDistrict(textures = {}, roadMaterial, lightPool = null
         const ridge = new THREE.Mesh(new THREE.BoxGeometry(rw + 0.12, 0.24, 0.24), darkMetalMat);
         ridge.position.set(0, roofBaseY + ridgeH + 0.05, 0);
         g.add(ridge);
+        // Sculpted onigawara ridge end caps + front/back eave fascia & rain gutters (noki-doi)
+        for (const sx of [-1, 1]) {
+          const oni = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.38, 0.34), darkMetalMat);
+          oni.position.set(sx * (rw * 0.5 + 0.04), roofBaseY + ridgeH + 0.12, 0);
+          g.add(oni);
+        }
+        for (const sz of [-1, 1]) {
+          const fascia = new THREE.Mesh(new THREE.BoxGeometry(rw + 0.06, 0.12, 0.08), darkWoodMat);
+          fascia.position.set(0, roofBaseY - 0.02, sz * (halfD - 0.02));
+          g.add(fascia);
+          const gutter = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, rw + 0.14, 6), darkMetalMat);
+          gutter.rotation.z = Math.PI * 0.5;
+          gutter.position.set(0, roofBaseY - 0.06, sz * (halfD + 0.04));
+          g.add(gutter);
+        }
       } else {
         // Gable end facing the street (classic tsumairi silhouette!)
         const halfW = rw * 0.5;
@@ -1428,6 +1506,18 @@ export function createTownDistrict(textures = {}, roadMaterial, lightPool = null
         const ridge = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.24, rd + 0.14), darkMetalMat);
         ridge.position.set(0, roofBaseY + ridgeH + 0.05, 0);
         g.add(ridge);
+        // Sculpted onigawara ridge end caps + side eave gutters (noki-doi)
+        for (const sz of [-1, 1]) {
+          const oni = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.38, 0.14), darkMetalMat);
+          oni.position.set(0, roofBaseY + ridgeH + 0.12, sz * (rd * 0.5 + 0.05));
+          g.add(oni);
+        }
+        for (const sx of [-1, 1]) {
+          const gutter = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, rd + 0.12, 6), darkMetalMat);
+          gutter.rotation.x = Math.PI * 0.5;
+          gutter.position.set(sx * (halfW + 0.04), roofBaseY - 0.06, 0);
+          g.add(gutter);
+        }
       }
     }
 
@@ -1453,15 +1543,34 @@ export function createTownDistrict(textures = {}, roadMaterial, lightPool = null
       g.add(eave);
     }
 
-    // Ground-floor 3D framed storefront/door + wooden koushi lattice
+    // Ground-floor 3D framed storefront/door + wooden koushi lattice OR rolled steel Showa shop shutter (shatta)!
     const gfW = Math.min(w * 0.68, isShop ? 3.8 : 2.2);
     const gfH = isShop ? 2.15 : 1.75;
     const gfY = isShop ? 1.24 : 1.38;
-    const gfLit = isShop || rng() < 0.62;
+    const hasClosedShutter = isShop && rng() < 0.24;
+    const hasHalfShutter = isShop && !hasClosedShutter && rng() < 0.32;
+    const gfLit = !hasClosedShutter && (isShop || rng() < 0.62);
 
-    const gfGlass = new THREE.Mesh(new THREE.PlaneGeometry(gfW, gfH), gfLit ? winWarmMat : winDarkMat);
+    const gfGlass = new THREE.Mesh(
+      new THREE.PlaneGeometry(gfW, gfH),
+      hasClosedShutter ? shopShutterMat : gfLit ? winWarmMat : winDarkMat
+    );
     gfGlass.position.set(0, gfY, d * 0.5 + 0.045);
     g.add(gfGlass);
+
+    if (hasClosedShutter || hasHalfShutter) {
+      // Steel roller-shutter housing box mounted cleanly above the storefront lintel
+      const shBox = new THREE.Mesh(new THREE.BoxGeometry(gfW + 0.18, 0.24, 0.20), darkMetalMat);
+      shBox.position.set(0, gfY + gfH * 0.5 + 0.16, d * 0.5 + 0.10);
+      g.add(shBox);
+      if (hasHalfShutter) {
+        // Partially lowered steel shutter apron seated cleanly proud of doorway mullions
+        const apronH = gfH * 0.34;
+        const apron = new THREE.Mesh(new THREE.PlaneGeometry(gfW - 0.04, apronH), shopShutterMat);
+        apron.position.set(0, gfY + gfH * 0.5 - apronH * 0.5, d * 0.5 + 0.105);
+        g.add(apron);
+      }
+    }
 
     // 3D Wooden Frame + Mullion around ground-floor opening
     const frameTop = new THREE.Mesh(new THREE.BoxGeometry(gfW + 0.14, 0.07, 0.11), darkWoodMat);
@@ -1476,22 +1585,21 @@ export function createTownDistrict(textures = {}, roadMaterial, lightPool = null
       g.add(post);
     }
 
-    // 2nd-floor recessed framed window + shutter box + drying balcony railing
+    // 2nd-floor recessed framed window + shutter box + drying balcony railing (flush on floor2FrontZ!)
     const f2W = Math.min(w * 0.58, 2.45);
     const f2H = 1.28;
     const f2Y = 0.24 + h1 + h2 * 0.48;
     const f2Lit = rng() < 0.45;
+    const f2Frame = new THREE.Mesh(new THREE.BoxGeometry(f2W + 0.14, f2H + 0.12, 0.08), darkMetalMat);
+    f2Frame.position.set(0, f2Y, f2FrontZ + 0.03);
+    g.add(f2Frame);
     const f2Glass = new THREE.Mesh(new THREE.PlaneGeometry(f2W, f2H), f2Lit ? winSoftMat : winDarkMat);
-    f2Glass.position.set(0, f2Y, d * 0.5 - 0.03);
+    f2Glass.position.set(0, f2Y, f2FrontZ + 0.075);
     g.add(f2Glass);
 
-    const f2Frame = new THREE.Mesh(new THREE.BoxGeometry(f2W + 0.12, 0.06, 0.10), darkMetalMat);
-    f2Frame.position.set(0, f2Y + f2H * 0.5 + 0.03, d * 0.5 - 0.02);
-    g.add(f2Frame);
-
-    // Storm shutter storage box (amado-bukuro) beside 2nd floor window
-    const amado = new THREE.Mesh(new THREE.BoxGeometry(0.42, f2H + 0.08, 0.14), rustyMat);
-    amado.position.set(f2W * 0.5 + 0.26, f2Y, d * 0.5);
+    // Storm shutter storage box (amado-bukuro) mounted flush beside 2nd floor window
+    const amado = new THREE.Mesh(new THREE.BoxGeometry(0.42, f2H + 0.10, 0.14), rustyMat);
+    amado.position.set(f2W * 0.5 + 0.26, f2Y, f2FrontZ + 0.06);
     g.add(amado);
 
     // 2nd-floor balcony deck & railing on ~60% of buildings
@@ -1527,6 +1635,10 @@ export function createTownDistrict(textures = {}, roadMaterial, lightPool = null
       }
 
       if (rng() < 0.65) {
+        const norenPole = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 2.02, 6), darkWoodMat);
+        norenPole.rotation.z = Math.PI * 0.5;
+        norenPole.position.set(0, 2.55, d * 0.5 + 0.24);
+        g.add(norenPole);
         const noren = new THREE.Mesh(
           new THREE.PlaneGeometry(1.85, 0.66),
           rng() < 0.55 ? norenBlueMat : norenRedMat
@@ -1536,8 +1648,13 @@ export function createTownDistrict(textures = {}, roadMaterial, lightPool = null
       }
 
       if (rng() < 0.55) {
+        const lx = -signSide * (gfW * 0.42);
+        const lz = d * 0.5 + 0.50;
+        const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.42, 5), darkMetalMat);
+        cord.position.set(lx, 2.72, lz);
+        g.add(cord);
         const lantern = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.12, 0.38, 8), redLanternMat);
-        lantern.position.set(-signSide * (gfW * 0.42), 2.38, d * 0.5 + 0.50);
+        lantern.position.set(lx, 2.38, lz);
         g.add(lantern);
       }
 
@@ -1573,10 +1690,15 @@ export function createTownDistrict(textures = {}, roadMaterial, lightPool = null
     fascia.position.set(0, 3.32, d * 0.5 + 0.14);
     kg.add(fascia);
 
-    // Side projecting 24H vertical sign facing the intersection!
+    // Side projecting 24H vertical sign facing the intersection (with mounting brackets!)
     const sideSign = new THREE.Mesh(new THREE.BoxGeometry(0.16, 2.1, 0.62), shopSignMats[3]);
     sideSign.position.set(w * 0.5 + 0.35, 3.3, d * 0.5 - 0.5);
     kg.add(sideSign);
+    for (const sy of [2.6, 3.9]) {
+      const kBrk = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.05, 0.05), darkMetalMat);
+      kBrk.position.set(w * 0.5 + 0.16, sy, d * 0.5 - 0.5);
+      kg.add(kBrk);
+    }
 
     const glassFront = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.9, 2.5), konbiniGlassMat);
     glassFront.position.set(0, 1.32, d * 0.5 + 0.05);
@@ -1683,16 +1805,28 @@ export function createTownDistrict(textures = {}, roadMaterial, lightPool = null
       ig.add(slat);
     }
 
+    const izaNorenPole = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 2.28, 6), darkWoodMat);
+    izaNorenPole.rotation.z = Math.PI * 0.5;
+    izaNorenPole.position.set(0, 2.48, d * 0.5 + 0.24);
+    ig.add(izaNorenPole);
     const noren = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 0.72), norenBlueMat);
     noren.position.set(0, 2.12, d * 0.5 + 0.24);
     ig.add(noren);
 
-    // Vertical projecting Izakaya sign
+    // Vertical projecting Izakaya sign with mounting brackets
     const izaSign = new THREE.Mesh(new THREE.BoxGeometry(0.15, 2.1, 0.62), shopSignMats[1]);
     izaSign.position.set(-w * 0.44, 4.1, d * 0.5 + 0.52);
     ig.add(izaSign);
+    for (const iy of [3.4, 4.8]) {
+      const iBrk = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.04, 0.48), darkMetalMat);
+      iBrk.position.set(-w * 0.44, iy, d * 0.5 + 0.22);
+      ig.add(iBrk);
+    }
 
     for (const lx of [-2.8, -1.35, 1.35, 2.8]) {
+      const lCord = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.36, 5), darkMetalMat);
+      lCord.position.set(lx, 2.62, d * 0.5 + 0.60);
+      ig.add(lCord);
       const lantern = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.14, 0.44, 10), redLanternMat);
       lantern.position.set(lx, 2.28, d * 0.5 + 0.60);
       ig.add(lantern);
@@ -2097,6 +2231,18 @@ export function createTownDistrict(textures = {}, roadMaterial, lightPool = null
       const back = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.42, 1.65), darkWoodMat);
       back.position.set(0.22, 0.68, 0);
       bench.add(back);
+      // Grounded cast-iron bench legs + back braces (zero floating!)
+      for (const lz of [-0.66, 0.66]) {
+        const legFront = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.44, 0.055), darkMetalMat);
+        legFront.position.set(-0.18, 0.22, lz);
+        bench.add(legFront);
+        const legBack = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.86, 0.055), darkMetalMat);
+        legBack.position.set(0.20, 0.43, lz);
+        bench.add(legBack);
+        const crossbar = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.045, 0.05), darkMetalMat);
+        crossbar.position.set(0.01, 0.20, lz);
+        bench.add(crossbar);
+      }
       staticGroup.add(bench);
     }
 
@@ -2138,7 +2284,8 @@ export function createTownDistrict(textures = {}, roadMaterial, lightPool = null
       bg.position.set(bx, 0, bz);
       bg.rotation.y = (skylineRng() - 0.5) * 0.45;
 
-      const tower = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), skylineTowerMat);
+      const towerMat = skylineTowerMats[i % skylineTowerMats.length];
+      const tower = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), towerMat);
       tower.position.y = bh * 0.5 - 0.5;
       bg.add(tower);
 
@@ -2224,9 +2371,11 @@ export function createTownDistrict(textures = {}, roadMaterial, lightPool = null
     redLanternMat.emissiveIntensity = 0.18 + 4.8 * f;
     stoneLanternGlowMat.emissiveIntensity = 0.12 + 5.2 * f;
     streetBulbMat.emissiveIntensity = 12.0 * f;
-    vendBlueMat.emissiveIntensity = 0.22 + 0.65 * f;
-    vendRedMat.emissiveIntensity = 0.22 + 0.62 * f;
-    skylineTowerMat.emissiveIntensity = 1.8 * Math.max(0, f - 0.12);
+    vendBlueMat.emissiveIntensity = 0.08 + 0.42 * f;
+    vendRedMat.emissiveIntensity = 0.08 + 0.40 * f;
+    for (let s = 0; s < skylineTowerMats.length; s++) {
+      skylineTowerMats[s].emissiveIntensity = (1.65 + (s % 2) * 0.35) * Math.max(0, f - 0.12);
+    }
     beaconRedMat.emissiveIntensity = 1.6 + 8.0 * f;
     for (const sm of shopSignMats) {
       sm.emissiveIntensity = 0.18 + 1.85 * f;

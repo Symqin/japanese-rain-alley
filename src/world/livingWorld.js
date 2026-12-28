@@ -10,6 +10,10 @@ import {
   getTownGroundHeight,
 } from '../townMap.js';
 import { buildSculptedVehicleGeometry } from './sculptedVehicles.js';
+import { batchStaticGroup } from './optimizeStaticGroup.js';
+import { createJapaneseMan } from './details/menDesigner.js';
+import { createJapaneseWoman } from './details/womenDesigner.js';
+import { createTownFauna } from './details/faunaCraft.js';
 
 function createNoboriTexture(chars, bgHex, fgHex) {
   const c = document.createElement('canvas');
@@ -151,251 +155,69 @@ export function createLivingWorld(textures = {}, lightPool = null) {
   // =========================================================================
   const walkers = [];
   const umbrellaNodes = [];
+  const hairMats = [hairBlackMat, hairBrownMat];
+  const bagMats = [bagLeatherMat, bagTanMat];
+  const mensUmbrellaMats = [clearUmbrellaMat, darkUmbrellaMat];
+  const womensUmbrellaMats = [clearUmbrellaMat, pastelUmbrellaMat, crimsonUmbrellaMat];
 
-  // Shared smooth organic limb & body geometries (NO blocky boxes!)
-  const headGeo = new THREE.SphereGeometry(0.105, 12, 10);
-  const neckGeo = new THREE.CylinderGeometry(0.042, 0.048, 0.09, 8);
-  const shoulderGeo = new THREE.SphereGeometry(0.062, 8, 6);
-  const upperArmGeo = new THREE.CylinderGeometry(0.048, 0.040, 0.29, 8);
-  upperArmGeo.translate(0, -0.145, 0);
-  const foreArmGeo = new THREE.CylinderGeometry(0.038, 0.030, 0.26, 8);
-  foreArmGeo.translate(0, -0.13, 0);
-  const handGeo = new THREE.SphereGeometry(0.034, 7, 6);
+  function createPerson(waypoints, startT, speed, isFemale, archetype) {
+    const person = isFemale
+      ? createJapaneseWoman({
+          rng,
+          coatMats: womensCoatMats,
+          skirtMats: womensSkirtMats,
+          skinMat,
+          shoeMat,
+          hairMats,
+          bagMats,
+          shirtMat: shirtWhiteMat,
+          umbrellaMats: womensUmbrellaMats,
+          metalMat,
+          archetype,
+        })
+      : createJapaneseMan({
+          rng,
+          coatMats: mensCoatMats,
+          pantsMats: mensPantsMats,
+          skinMat,
+          shoeMat,
+          hairMats,
+          bagMats,
+          shirtMat: shirtWhiteMat,
+          umbrellaMats: mensUmbrellaMats,
+          metalMat,
+          archetype,
+        });
 
-  const thighGeo = new THREE.CylinderGeometry(0.068, 0.052, 0.40, 9);
-  thighGeo.translate(0, -0.20, 0);
-  const shinGeo = new THREE.CylinderGeometry(0.048, 0.036, 0.39, 9);
-  shinGeo.translate(0, -0.195, 0);
-  const shoeGeo = new THREE.SphereGeometry(0.056, 8, 6);
-  shoeGeo.scale(0.85, 0.55, 1.85);
+    const { root, pelvis, legL, legR, armL, armR, umbGroup, head } = person;
 
-  // Curved dome Japanese umbrella (LatheGeometry arc — smooth rounded dome, NOT a sharp cone!)
-  const domePts = [];
-  for (let i = 0; i <= 7; i++) {
-    const t = i / 7;
-    const rad = Math.sin(t * Math.PI * 0.5) * 0.58;
-    const y = Math.cos(t * Math.PI * 0.5) * 0.22;
-    domePts.push(new THREE.Vector2(rad, y));
-  }
-  const umbrellaDomeGeo = new THREE.LatheGeometry(domePts, 12);
-  const umbrellaShaftGeo = new THREE.CylinderGeometry(0.009, 0.009, 0.90, 6);
+    // Batch static sub-meshes per rigid bone (including hip/shoulder upper limbs!) so each articulated walker uses minimal draw calls
+    legL.hip.userData.noMerge = true;
+    legR.hip.userData.noMerge = true;
+    armL.sh.userData.noMerge = true;
+    armR.sh.userData.noMerge = true;
+    legL.knee.userData.noMerge = true;
+    legR.knee.userData.noMerge = true;
+    armL.elbow.userData.noMerge = true;
+    armR.elbow.userData.noMerge = true;
+    if (head) head.userData.noMerge = true;
+    if (umbGroup) umbGroup.userData.noMerge = true;
 
-  // Smooth LatheGeometry tailored coats / dresses (organic waist & flare!)
-  const maleTorsoGeo = new THREE.LatheGeometry(
-    [
-      new THREE.Vector2(0.145, -0.10), // coat hem below hips
-      new THREE.Vector2(0.148, 0.08),
-      new THREE.Vector2(0.155, 0.28),
-      new THREE.Vector2(0.185, 0.50),  // broader athletic male shoulders
-      new THREE.Vector2(0.120, 0.58),
-      new THREE.Vector2(0.055, 0.60),
-    ],
-    12
-  );
-  maleTorsoGeo.scale(1.08, 1.0, 0.66);
+    batchStaticGroup(pelvis, { chunkSize: 0 });
+    if (head) batchStaticGroup(head, { chunkSize: 0 });
+    if (umbGroup) batchStaticGroup(umbGroup, { chunkSize: 0 });
+    batchStaticGroup(legL.hip, { chunkSize: 0 });
+    batchStaticGroup(legR.hip, { chunkSize: 0 });
+    batchStaticGroup(armL.sh, { chunkSize: 0 });
+    batchStaticGroup(armR.sh, { chunkSize: 0 });
+    batchStaticGroup(legL.knee, { chunkSize: 0 });
+    batchStaticGroup(legR.knee, { chunkSize: 0 });
+    batchStaticGroup(armL.elbow, { chunkSize: 0 });
+    batchStaticGroup(armR.elbow, { chunkSize: 0 });
 
-  const femaleTorsoGeo = new THREE.LatheGeometry(
-    [
-      new THREE.Vector2(0.165, -0.02), // gentle hip curve
-      new THREE.Vector2(0.118, 0.22),  // slim tailored waist
-      new THREE.Vector2(0.148, 0.44),  // softer narrower female shoulders
-      new THREE.Vector2(0.112, 0.54),
-      new THREE.Vector2(0.048, 0.56),
-    ],
-    12
-  );
-  femaleTorsoGeo.scale(1.02, 1.0, 0.68);
-
-  const femaleSkirtGeo = new THREE.LatheGeometry(
-    [
-      new THREE.Vector2(0.245, -0.44), // graceful A-line midi skirt / coat flare
-      new THREE.Vector2(0.205, -0.22),
-      new THREE.Vector2(0.155, 0.02),
-    ],
-    14
-  );
-  femaleSkirtGeo.scale(1.02, 1.0, 0.78);
-
-  function createPerson(waypoints, startT, speed, isFemale) {
-    const root = new THREE.Group();
-    const scale = isFemale ? 0.90 + rng() * 0.08 : 0.98 + rng() * 0.09;
-    root.scale.setScalar(scale);
-
-    const coatMat = isFemale
-      ? womensCoatMats[Math.floor(rng() * womensCoatMats.length)]
-      : mensCoatMats[Math.floor(rng() * mensCoatMats.length)];
-    const legMat = isFemale
-      ? skinMat // stockings / ankles below midi skirt
-      : mensPantsMats[Math.floor(rng() * mensPantsMats.length)];
-    const hairMat = isFemale && rng() < 0.45 ? hairBrownMat : hairBlackMat;
-
-    const pelvis = new THREE.Group();
-    pelvis.position.y = 0.80;
-    root.add(pelvis);
-
-    // Sculpted upper body + shirt collar
-    const torso = new THREE.Mesh(isFemale ? femaleTorsoGeo : maleTorsoGeo, coatMat);
-    torso.castShadow = true;
-    pelvis.add(torso);
-
-    const collar = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.058, 0.072, 0.06, 10),
-      shirtWhiteMat
-    );
-    collar.position.y = isFemale ? 0.56 : 0.60;
-    pelvis.add(collar);
-
-    // Flowing A-line skirt / belted trench hem for women
-    let skirtMesh = null;
-    if (isFemale) {
-      const skMat = rng() < 0.55 ? coatMat : womensSkirtMats[Math.floor(rng() * womensSkirtMats.length)];
-      skirtMesh = new THREE.Mesh(femaleSkirtGeo, skMat);
-      skirtMesh.position.y = 0.04;
-      skirtMesh.castShadow = true;
-      pelvis.add(skirtMesh);
+    if (umbGroup) {
+      umbrellaNodes.push(umbGroup);
     }
-
-    // Neck + rounded head + distinct hairstyle
-    const neckY = isFemale ? 0.60 : 0.64;
-    const neck = new THREE.Mesh(neckGeo, skinMat);
-    neck.position.y = neckY;
-    pelvis.add(neck);
-
-    const head = new THREE.Mesh(headGeo, skinMat);
-    head.scale.set(0.92, 1.06, 0.96);
-    head.position.y = neckY + 0.12;
-    pelvis.add(head);
-
-    if (isFemale) {
-      // Sculpted female hair: rounded crown + either long flowing back hair or sleek ponytail!
-      const crown = new THREE.Mesh(
-        new THREE.SphereGeometry(0.114, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.68),
-        hairMat
-      );
-      crown.position.set(0, neckY + 0.13, -0.01);
-      pelvis.add(crown);
-
-      if (rng() < 0.58) {
-        // Long shoulder-length hair curtain
-        const backHair = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.105, 0.125, 0.28, 10, 1, false, Math.PI * 0.45, Math.PI * 1.1),
-          hairMat
-        );
-        backHair.position.set(0, neckY - 0.01, -0.02);
-        pelvis.add(backHair);
-      } else {
-        // Cute sleek ponytail
-        const pony = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.24, 8), hairMat);
-        pony.position.set(0, neckY + 0.04, -0.14);
-        pony.rotation.x = 0.42;
-        pelvis.add(pony);
-      }
-
-      // Shoulder tote handbag on left hip
-      const bag = new THREE.Mesh(
-        new THREE.BoxGeometry(0.09, 0.24, 0.26),
-        rng() < 0.5 ? bagTanMat : bagLeatherMat
-      );
-      bag.position.set(-0.20, 0.05, -0.02);
-      pelvis.add(bag);
-    } else {
-      // Short styled Japanese men's hair
-      const capHair = new THREE.Mesh(
-        new THREE.SphereGeometry(0.112, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.58),
-        hairMat
-      );
-      capHair.position.set(0, neckY + 0.135, -0.01);
-      pelvis.add(capHair);
-
-      // Commuter backpack or briefcase
-      if (rng() < 0.55) {
-        const pack = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.34, 0.13), bagLeatherMat);
-        pack.position.set(0, 0.32, -0.16);
-        pelvis.add(pack);
-      }
-    }
-
-    // Articulated Legs (Hip -> Thigh -> Knee -> Shin -> Shoe!)
-    const hipX = isFemale ? 0.075 : 0.09;
-    const makeLeg = (sideX) => {
-      const hip = new THREE.Group();
-      hip.position.set(sideX, 0.0, 0);
-      const thigh = new THREE.Mesh(thighGeo, isFemale ? coatMat : legMat);
-      thigh.castShadow = true;
-      hip.add(thigh);
-
-      const knee = new THREE.Group();
-      knee.position.set(0, -0.39, 0);
-      const shin = new THREE.Mesh(shinGeo, legMat);
-      shin.castShadow = true;
-      knee.add(shin);
-
-      const shoe = new THREE.Mesh(shoeGeo, shoeMat);
-      shoe.position.set(0, -0.39, 0.035);
-      knee.add(shoe);
-
-      hip.add(knee);
-      pelvis.add(hip);
-      return { hip, knee };
-    };
-    const legL = makeLeg(-hipX);
-    const legR = makeLeg(hipX);
-
-    // Articulated Arms (Shoulder -> Upper Arm -> Elbow -> Forearm -> Hand)
-    const shX = isFemale ? 0.175 : 0.21;
-    const shY = isFemale ? 0.48 : 0.52;
-    const makeArm = (sideX) => {
-      const sh = new THREE.Group();
-      sh.position.set(sideX, shY, 0);
-      const cap = new THREE.Mesh(shoulderGeo, coatMat);
-      sh.add(cap);
-      const uArm = new THREE.Mesh(upperArmGeo, coatMat);
-      sh.add(uArm);
-
-      const elbow = new THREE.Group();
-      elbow.position.set(0, -0.28, 0);
-      const fArm = new THREE.Mesh(foreArmGeo, coatMat);
-      elbow.add(fArm);
-      const hand = new THREE.Mesh(handGeo, skinMat);
-      hand.position.set(0, -0.26, 0);
-      elbow.add(hand);
-
-      sh.add(elbow);
-      pelvis.add(sh);
-      return { sh, elbow };
-    };
-    const armL = makeArm(-shX);
-    const armR = makeArm(shX);
-
-    // Commuter briefcase in left hand for some men
-    if (!isFemale && rng() < 0.5) {
-      const brief = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.28, 0.38), bagLeatherMat);
-      brief.position.set(0, -0.38, 0.02);
-      armL.elbow.add(brief);
-    }
-
-    // Curved Dome Japanese Umbrella held cleanly in right hand
-    const umbGroup = new THREE.Group();
-    umbGroup.position.set(0, -0.25, 0.03);
-    umbGroup.rotation.x = 0.52; // compensates arm lift so umbrella stands upright/slightly tilted forward!
-    const shaft = new THREE.Mesh(umbrellaShaftGeo, metalMat);
-    shaft.position.y = 0.42;
-    umbGroup.add(shaft);
-    const umbMat = isFemale
-      ? rng() < 0.50
-        ? clearUmbrellaMat
-        : rng() < 0.55
-          ? pastelUmbrellaMat
-          : crimsonUmbrellaMat
-      : rng() < 0.55
-        ? clearUmbrellaMat
-        : darkUmbrellaMat;
-    const dome = new THREE.Mesh(umbrellaDomeGeo, umbMat);
-    dome.position.y = 0.72;
-    umbGroup.add(dome);
-    armR.elbow.add(umbGroup);
-    umbrellaNodes.push(umbGroup);
-
     group.add(root);
 
     // Precompute closed-loop segment lengths
@@ -415,6 +237,11 @@ export function createLivingWorld(textures = {}, lightPool = null) {
       legR,
       armL,
       armR,
+      umbGroup,
+      head,
+      isFemale,
+      umbBaseRx: umbGroup ? umbGroup.rotation.x : 0.65,
+      umbBaseRz: umbGroup ? umbGroup.rotation.z : 0.0,
       pts,
       segLens,
       totalLen,
@@ -424,17 +251,17 @@ export function createLivingWorld(textures = {}, lightPool = null) {
     });
   }
 
-  // Mix of 6 Men & 6 Women strolling naturally across all districts!
+  // Mix of 6 Men & 6 Women across all archetypes strolling naturally across all districts!
   const shotengaiLoop = [
     [-34, CROSS_SOUTH_Z - 2.3],
     [35, CROSS_SOUTH_Z - 2.3],
     [35, CROSS_SOUTH_Z + 2.3],
     [-34, CROSS_SOUTH_Z + 2.3],
   ];
-  createPerson(shotengaiLoop, 0.08, 1.24, true);
-  createPerson(shotengaiLoop, 0.34, 1.18, false);
-  createPerson(shotengaiLoop, 0.62, 1.32, false);
-  createPerson(shotengaiLoop, 0.88, 1.15, true);
+  createPerson(shotengaiLoop, 0.08, 1.24, true, 0);
+  createPerson(shotengaiLoop, 0.34, 1.18, false, 'salaryman');
+  createPerson(shotengaiLoop, 0.62, 1.32, false, 'casual');
+  createPerson(shotengaiLoop, 0.88, 1.15, true, 1);
 
   const alleyLoop = [
     [-0.75, -2.0],
@@ -446,8 +273,8 @@ export function createLivingWorld(textures = {}, lightPool = null) {
     [0.75, -20.0],
     [0.75, -2.0],
   ];
-  createPerson(alleyLoop, 0.14, 1.12, true);
-  createPerson(alleyLoop, 0.64, 1.22, false);
+  createPerson(alleyLoop, 0.14, 1.12, true, 2);
+  createPerson(alleyLoop, 0.64, 1.22, false, 'salaryman');
 
   const shrineLoop = [
     [-26, CROSS_NORTH_Z + 2.2],
@@ -459,8 +286,8 @@ export function createLivingWorld(textures = {}, lightPool = null) {
     [14, CROSS_NORTH_Z - 1.8],
     [-26, CROSS_NORTH_Z - 1.8],
   ];
-  createPerson(shrineLoop, 0.18, 1.08, true);
-  createPerson(shrineLoop, 0.66, 1.20, false);
+  createPerson(shrineLoop, 0.18, 1.08, true, 1);
+  createPerson(shrineLoop, 0.66, 1.14, false, 'elder');
 
   const eastLoop = [
     [EAST_AVE_X - 2.7, 4.0],
@@ -472,8 +299,8 @@ export function createLivingWorld(textures = {}, lightPool = null) {
     [EAST_AVE_X + 2.8, -31.0],
     [EAST_AVE_X + 2.8, 4.0],
   ];
-  createPerson(eastLoop, 0.22, 1.28, false);
-  createPerson(eastLoop, 0.74, 1.14, true);
+  createPerson(eastLoop, 0.22, 1.28, false, 'casual');
+  createPerson(eastLoop, 0.74, 1.14, true, 0);
 
   const westLoop = [
     [WEST_LANE_X - 1.4, 2.0],
@@ -481,8 +308,8 @@ export function createLivingWorld(textures = {}, lightPool = null) {
     [WEST_LANE_X + 1.4, -55.0],
     [WEST_LANE_X + 1.4, 2.0],
   ];
-  createPerson(westLoop, 0.25, 1.14, true);
-  createPerson(westLoop, 0.78, 1.25, false);
+  createPerson(westLoop, 0.25, 1.14, true, 2);
+  createPerson(westLoop, 0.78, 1.18, false, 'elder');
 
   // =========================================================================
   // 2. SCULPTED BEVELED CRUISING VEHICLES (Kei Van + Hatchback + Sedan)
@@ -556,6 +383,7 @@ export function createLivingWorld(textures = {}, lightPool = null) {
     vehicles.push({
       car,
       wheels: sculpted.wheels,
+      wheelR: variant === 'keivan' ? 0.265 : 0.295,
       poolAnchor,
       pts,
       segLens,
@@ -595,120 +423,10 @@ export function createLivingWorld(textures = {}, lightPool = null) {
   });
 
   // =========================================================================
-  // 3. COLORFUL KOI FISH SWIMMING IN HORI RAIN CANAL
+  // 3-5. SCULPTED JAPANESE TOWN FAUNA (Alley Cats, Nishikigoi Koi & Articulated Crows)
   // =========================================================================
-  const koiList = [];
-  const koiBodyGeo = new THREE.ConeGeometry(0.075, 0.42, 6);
-  koiBodyGeo.rotateX(Math.PI * 0.5);
-  const koiTailGeo = new THREE.PlaneGeometry(0.14, 0.12);
-  const koiColors = [0xff6b2b, 0xfff4e6, 0xffb830, 0xe83b28, 0xff8c42];
-
-  for (let i = 0; i < 8; i++) {
-    const koiMat = new THREE.MeshStandardMaterial({
-      color: koiColors[i % koiColors.length],
-      emissive: new THREE.Color(koiColors[i % koiColors.length]),
-      emissiveIntensity: 0.25,
-      roughness: 0.25,
-      side: THREE.DoubleSide,
-    });
-    const kGroup = new THREE.Group();
-    const body = new THREE.Mesh(koiBodyGeo, koiMat);
-    kGroup.add(body);
-    const tail = new THREE.Mesh(koiTailGeo, koiMat);
-    tail.position.z = -0.24;
-    tail.rotation.y = Math.PI * 0.5;
-    kGroup.add(tail);
-    group.add(kGroup);
-
-    koiList.push({
-      group: kGroup,
-      tail,
-      centerX: BRIDGE_X + (rng() - 0.5) * 18.0,
-      centerZ: CANAL_Z + (rng() - 0.5) * 3.8,
-      radiusX: 1.8 + rng() * 2.8,
-      radiusZ: 0.7 + rng() * 1.1,
-      speed: (0.28 + rng() * 0.24) * (rng() < 0.5 ? 1 : -1),
-      phase: rng() * Math.PI * 2,
-    });
-  }
-
-  // =========================================================================
-  // 4. FLAPPING JAPANESE CROWS / BIRDS CIRCLING OVERHEAD
-  // =========================================================================
-  const birds = [];
-  const birdMat = new THREE.MeshStandardMaterial({
-    color: 0x151820,
-    roughness: 0.7,
-    side: THREE.DoubleSide,
-  });
-  const wingGeo = new THREE.PlaneGeometry(0.46, 0.16);
-  wingGeo.translate(0.23, 0, 0);
-
-  for (let i = 0; i < 6; i++) {
-    const bGroup = new THREE.Group();
-    const body = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.34, 5), birdMat);
-    body.rotation.x = Math.PI * 0.5;
-    bGroup.add(body);
-    const wingL = new THREE.Mesh(wingGeo, birdMat);
-    wingL.rotation.x = -Math.PI * 0.5;
-    wingL.scale.x = -1;
-    bGroup.add(wingL);
-    const wingR = new THREE.Mesh(wingGeo, birdMat);
-    wingR.rotation.x = -Math.PI * 0.5;
-    bGroup.add(wingR);
-    group.add(bGroup);
-
-    birds.push({
-      group: bGroup,
-      wingL,
-      wingR,
-      centerX: -6 + (rng() - 0.5) * 30,
-      centerZ: -38 + (rng() - 0.5) * 34,
-      radius: 16 + rng() * 24,
-      altitude: 16 + rng() * 11,
-      speed: 0.22 + rng() * 0.14,
-      phase: rng() * Math.PI * 2,
-      flapFreq: 6.5 + rng() * 2.5,
-    });
-  }
-
-  // =========================================================================
-  // 5. NEIGHBORHOOD ALLEY CATS (NEKO) WITH SWAYING TAILS
-  // =========================================================================
-  const cats = [];
-  function addAlleyCat(x, y, z, yaw, coatHex) {
-    const cMat = new THREE.MeshStandardMaterial({ color: coatHex, roughness: 0.85 });
-    const cg = new THREE.Group();
-    cg.position.set(x, y, z);
-    cg.rotation.y = yaw;
-
-    const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.085, 0.12, 6, 8), cMat);
-    body.position.y = 0.14;
-    cg.add(body);
-
-    const head = new THREE.Group();
-    head.position.set(0, 0.27, 0.09);
-    const skull = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 6), cMat);
-    head.add(skull);
-    for (const ex of [-0.045, 0.045]) {
-      const ear = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.06, 4), cMat);
-      ear.position.set(ex, 0.075, 0);
-      head.add(ear);
-    }
-    cg.add(head);
-
-    const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.018, 0.28, 5), cMat);
-    tail.geometry.translate(0, 0.14, 0);
-    tail.position.set(0, 0.10, -0.10);
-    tail.rotation.x = -0.58;
-    cg.add(tail);
-
-    group.add(cg);
-    cats.push({ group: cg, head, tail, phase: rng() * Math.PI * 2 });
-  }
-
-  addAlleyCat(-5.4, 0.06, CROSS_SOUTH_Z + 3.25, -0.8, 0xd48b44);
-  addAlleyCat(BRIDGE_X + 2.6, 0.06, -73.8, -0.6, 0x22242a);
+  const fauna = createTownFauna(rng);
+  group.add(fauna.group);
 
   // =========================================================================
   // 6. FLUTTERING JAPANESE NOBORI SHOP BANNERS
@@ -723,6 +441,8 @@ export function createLivingWorld(textures = {}, lightPool = null) {
     { x: EAST_AVE_X + 4.1, z: -25.5, yaw: -Math.PI * 0.5, chars: '焼きたて', bg: '#224a78', fg: '#fff6de' },
   ];
 
+  const noboriPolesGroup = new THREE.Group();
+  noboriPolesGroup.name = 'noboriStaticPoles';
   for (const ns of noboriSpecs) {
     const fg = new THREE.Group();
     fg.position.set(ns.x, 0, ns.z);
@@ -738,6 +458,7 @@ export function createLivingWorld(textures = {}, lightPool = null) {
     crossArm.rotation.z = Math.PI * 0.5;
     crossArm.position.set(0.30, 2.34, 0);
     fg.add(crossArm);
+    noboriPolesGroup.add(fg);
 
     const flagGeo = new THREE.PlaneGeometry(0.58, 1.68, 4, 6);
     flagGeo.translate(0.29, -0.84, 0);
@@ -747,46 +468,47 @@ export function createLivingWorld(textures = {}, lightPool = null) {
       side: THREE.DoubleSide,
     });
     const cloth = new THREE.Mesh(flagGeo, flagMat);
-    cloth.position.set(0.02, 2.32, 0);
-    fg.add(cloth);
-
-    group.add(fg);
-    noboriFlags.push({ cloth, phase: rng() * Math.PI * 2 });
+    cloth.position.set(ns.x + Math.cos(ns.yaw) * 0.02, 2.32, ns.z - Math.sin(ns.yaw) * 0.02);
+    cloth.rotation.y = ns.yaw;
+    group.add(cloth);
+    noboriFlags.push({ cloth, baseYaw: ns.yaw, phase: rng() * Math.PI * 2 });
   }
+  batchStaticGroup(noboriPolesGroup, { chunkSize: 0, disposeSourceGeometries: true });
+  group.add(noboriPolesGroup);
 
   // =========================================================================
-  // 7. RISING WARM STEAM WISPS
+  // 7. RISING WARM STEAM WISPS (Shared SpriteMaterial + Distance-Culled!)
   // =========================================================================
   const steamPuffs = [];
   const steamTex = createSteamPuffTexture();
+  const sharedSteamMat = new THREE.SpriteMaterial({
+    map: steamTex,
+    color: 0xf4ebe2,
+    transparent: true,
+    opacity: 0.20,
+    depthWrite: false,
+  });
   const steamEmitters = [
     new THREE.Vector3(-8.2, 1.35, CROSS_SOUTH_Z + 3.7),
     new THREE.Vector3(-12.2, 0.12, CROSS_SOUTH_Z - 1.2),
     new THREE.Vector3(11.0, 1.25, CROSS_SOUTH_Z - 3.9),
     new THREE.Vector3(0.4, 0.08, -11.5),
-    new THREE.Vector3(BRIDGE_X, 0.15, CANAL_Z),
+    new THREE.Vector3(BRIDGE_X + 4.8, -0.32, CANAL_Z),
   ];
 
   for (const em of steamEmitters) {
-    for (let k = 0; k < 4; k++) {
-      const mat = new THREE.SpriteMaterial({
-        map: steamTex,
-        color: 0xf4ebe2,
-        transparent: true,
-        opacity: 0.24,
-        depthWrite: false,
-      });
-      const sp = new THREE.Sprite(mat);
+    for (let k = 0; k < 2; k++) {
+      const sp = new THREE.Sprite(sharedSteamMat);
       sp.position.copy(em);
       group.add(sp);
       steamPuffs.push({
         sprite: sp,
         origin: em.clone(),
-        phase: k / 4 + rng() * 0.2,
+        phase: k / 2 + rng() * 0.2,
         speed: 0.22 + rng() * 0.10,
         driftX: (rng() - 0.5) * 0.45,
         driftZ: (rng() - 0.5) * 0.45,
-        baseScale: 0.75 + rng() * 0.55,
+        baseScale: 0.80 + rng() * 0.50,
       });
     }
   }
@@ -796,15 +518,13 @@ export function createLivingWorld(textures = {}, lightPool = null) {
   // =========================================================================
   let currentNightFactor = 1.0;
   let showUmbrellas = true;
-  let showBirds = true;
 
   function setTimeOfDay(key, nightFactor) {
     currentNightFactor = Math.max(0, nightFactor);
     showUmbrellas = key !== 'siang';
-    showBirds = key !== 'malam';
 
     for (const u of umbrellaNodes) u.visible = showUmbrellas;
-    for (const b of birds) b.group.visible = showBirds;
+    fauna.setTimeOfDay(key, currentNightFactor);
 
     movingHeadlightMat.emissiveIntensity = 13.0 * currentNightFactor;
     movingTaillightMat.emissiveIntensity = 6.5 * currentNightFactor;
@@ -834,11 +554,20 @@ export function createLivingWorld(textures = {}, lightPool = null) {
   }
 
   function update(time, dt, cameraPos) {
-    // 1) Update articulated Men & Women walkers with knee-bend gait!
+    const camX = cameraPos ? cameraPos.x : 0;
+    const camZ = cameraPos ? cameraPos.z : 0;
+
+    // 1) Update articulated Men & Women walkers with knee-bend gait & 52m distance culling!
     for (let i = 0; i < walkers.length; i++) {
       const w = walkers[i];
       w.dist = (w.dist + w.speed * dt) % w.totalLen;
       sampleLoop(w.pts, w.segLens, w.totalLen, w.dist);
+
+      const dx = tmpPos.x - camX;
+      const dz = tmpPos.z - camZ;
+      const visible = dx * dx + dz * dz < 2704; // 52m draw radius
+      w.root.visible = visible;
+      if (!visible) continue;
 
       const gy = getTownGroundHeight(tmpPos.x, tmpPos.z);
       w.root.position.set(tmpPos.x, gy, tmpPos.z);
@@ -848,30 +577,44 @@ export function createLivingWorld(textures = {}, lightPool = null) {
       while (dy < -Math.PI) dy += Math.PI * 2;
       w.root.rotation.y += dy * Math.min(1, dt * 8);
 
-      const stride = time * (w.speed * 4.2) + w.phase;
-      const swingL = Math.sin(stride) * 0.44;
+      const strideRate = w.isFemale ? 4.55 : 4.10;
+      const stride = time * (w.speed * strideRate) + w.phase;
+      const swingAmp = w.isFemale ? 0.38 : 0.46;
+      const swingL = Math.sin(stride) * swingAmp;
       const swingR = -swingL;
 
       w.legL.hip.rotation.x = swingL;
       w.legR.hip.rotation.x = swingR;
       // Natural trailing knee bend during swing phase
-      w.legL.knee.rotation.x = Math.max(0, -Math.cos(stride) * 0.55);
-      w.legR.knee.rotation.x = Math.max(0, Math.cos(stride) * 0.55);
+      w.legL.knee.rotation.x = Math.max(0, -Math.cos(stride) * (w.isFemale ? 0.48 : 0.56));
+      w.legR.knee.rotation.x = Math.max(0, Math.cos(stride) * (w.isFemale ? 0.48 : 0.56));
 
-      w.armL.sh.rotation.x = -swingL * 0.55;
+      w.armL.sh.rotation.x = -swingL * (w.isFemale ? 0.48 : 0.58);
       w.armL.elbow.rotation.x = -0.18 - Math.max(0, -swingL) * 0.25;
 
-      // Right arm holds curved umbrella upright when open, swings naturally in sunny Siang!
+      // Right arm holds curved umbrella upright with gentle step-synced bob when open, swings naturally in sunny Siang!
       if (showUmbrellas) {
-        w.armR.sh.rotation.x = -0.32 + Math.sin(stride) * 0.04;
-        w.armR.elbow.rotation.x = -0.58;
+        w.armR.sh.rotation.x = -0.32 + Math.sin(stride) * 0.035;
+        w.armR.elbow.rotation.x = -0.58 + Math.cos(stride * 2.0) * 0.025;
+        if (w.umbGroup) {
+          w.umbGroup.rotation.x = w.umbBaseRx + Math.sin(stride * 2.0) * 0.025;
+          w.umbGroup.rotation.z = w.umbBaseRz + Math.sin(stride) * 0.035;
+        }
       } else {
         w.armR.sh.rotation.x = swingL * 0.55;
         w.armR.elbow.rotation.x = -0.18 - Math.max(0, swingL) * 0.25;
       }
 
-      w.pelvis.position.y = 0.80 + Math.abs(Math.sin(stride)) * 0.028;
-      w.pelvis.rotation.y = Math.sin(stride) * 0.055;
+      // Grounded vertical bounce + subtle hip sway + natural counter-twist
+      w.pelvis.position.y = 0.80 + Math.abs(Math.sin(stride)) * (w.isFemale ? 0.024 : 0.030);
+      w.pelvis.rotation.y = Math.sin(stride) * (w.isFemale ? 0.075 : 0.055);
+      w.pelvis.rotation.z = Math.cos(stride) * (w.isFemale ? 0.028 : 0.016);
+
+      // Gentle ambient head glance & step stabilization
+      if (w.head) {
+        w.head.rotation.y = Math.sin(time * 0.48 + w.phase) * 0.16 - w.pelvis.rotation.y * 0.6;
+        w.head.rotation.x = Math.sin(stride * 2.0) * 0.022;
+      }
     }
 
     // 2) Update sculpted cruising cars & Kei van
@@ -888,7 +631,7 @@ export function createLivingWorld(textures = {}, lightPool = null) {
       v.yaw += dy * Math.min(1, dt * 5.5);
       v.car.rotation.y = v.yaw;
 
-      const spin = (v.speed * dt) / 0.28;
+      const spin = (v.speed * dt) / v.wheelR;
       for (let k = 0; k < v.wheels.length; k++) {
         v.wheels[k].rotation.x += spin;
       }
@@ -902,71 +645,35 @@ export function createLivingWorld(textures = {}, lightPool = null) {
       }
     }
 
-    // 3) Swimming Koi fish
-    for (let i = 0; i < koiList.length; i++) {
-      const k = koiList[i];
-      const ang = time * k.speed + k.phase;
-      const nx = k.centerX + Math.cos(ang) * k.radiusX;
-      const nz = k.centerZ + Math.sin(ang) * k.radiusZ;
-      const vx = -Math.sin(ang) * k.radiusX * k.speed;
-      const vz = Math.cos(ang) * k.radiusZ * k.speed;
-      k.group.position.set(nx, -0.52, nz);
-      k.group.rotation.y = Math.atan2(vx, vz);
-      k.tail.rotation.y = Math.PI * 0.5 + Math.sin(time * 8.5 + k.phase) * 0.38;
-    }
-
-    // 4) Flapping crows overhead
-    if (showBirds) {
-      for (let i = 0; i < birds.length; i++) {
-        const b = birds[i];
-        const ang = time * b.speed + b.phase;
-        const x = b.centerX + Math.cos(ang) * b.radius;
-        const z = b.centerZ + Math.sin(ang) * b.radius;
-        const y = b.altitude + Math.sin(time * 0.7 + b.phase) * 1.4;
-        b.group.position.set(x, y, z);
-        b.group.rotation.y = Math.atan2(-Math.sin(ang), Math.cos(ang));
-        const flap = Math.sin(time * b.flapFreq + b.phase) * 0.58;
-        b.wingL.rotation.z = -flap;
-        b.wingR.rotation.z = flap;
-      }
-    }
-
-    // 5) Alley cats
-    for (let i = 0; i < cats.length; i++) {
-      const c = cats[i];
-      c.tail.rotation.z = Math.sin(time * 2.1 + c.phase) * 0.35;
-      if (cameraPos) {
-        const dx = cameraPos.x - c.group.position.x;
-        const dz = cameraPos.z - c.group.position.z;
-        if (dx * dx + dz * dz < 144) {
-          const lookY = Math.atan2(dx, dz) - c.group.rotation.y;
-          c.head.rotation.y = THREE.MathUtils.clamp(Math.sin(lookY) * 0.7, -0.65, 0.65);
-        }
-      }
-    }
+    // 3-5) Sculpted Japanese Fauna (Koi fish, articulated crows, neighborhood alley cats)
+    fauna.update(time, dt, cameraPos);
 
     // 6) Nobori flags
     for (let i = 0; i < noboriFlags.length; i++) {
       const nf = noboriFlags[i];
-      nf.cloth.rotation.y = Math.sin(time * 3.1 + nf.phase) * 0.16 + Math.sin(time * 5.7 + nf.phase) * 0.06;
+      nf.cloth.rotation.y =
+        nf.baseYaw + Math.sin(time * 3.1 + nf.phase) * 0.16 + Math.sin(time * 5.7 + nf.phase) * 0.06;
       nf.cloth.rotation.z = Math.sin(time * 2.4 + nf.phase) * 0.04;
     }
 
-    // 7) Rising warm steam wisps
+    // 7) Rising warm steam wisps (distance-culled < 36m, shared material)
+    sharedSteamMat.opacity = 0.14 + Math.min(0.14, currentNightFactor * 0.12);
     for (let i = 0; i < steamPuffs.length; i++) {
       const p = steamPuffs[i];
+      const dx = p.origin.x - camX;
+      const dz = p.origin.z - camZ;
+      const vis = dx * dx + dz * dz < 1296;
+      p.sprite.visible = vis;
+      if (!vis) continue;
       const life = (time * p.speed + p.phase) % 1.0;
       p.sprite.position.set(
         p.origin.x + p.driftX * life + Math.sin(time * 1.4 + p.phase * 6.28) * 0.15 * life,
         p.origin.y + life * 2.35,
         p.origin.z + p.driftZ * life
       );
-      const sc = p.baseScale * (0.55 + life * 1.45);
+      const fade = Math.sin(life * Math.PI);
+      const sc = p.baseScale * (0.45 + fade * 1.15);
       p.sprite.scale.set(sc, sc, 1);
-      const fadeIn = Math.min(1, life * 4.0);
-      const fadeOut = 1.0 - life;
-      const timeVis = 0.16 + Math.min(0.18, currentNightFactor * 0.14);
-      p.sprite.material.opacity = fadeIn * fadeOut * timeVis;
     }
   }
 

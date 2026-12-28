@@ -492,6 +492,8 @@ export function createPostProcessor(renderer, width, height, initialSamples = 2)
   let elapsed = 0;
   let hudExposure = 1.0;
   let hudSampleTimer = 0;
+  let lastSceneCalls = 0;
+  let lastSceneTriangles = 0;
   const tmpForward = new THREE.Vector3();
 
   function renderPass(material, target) {
@@ -562,6 +564,8 @@ export function createPostProcessor(renderer, width, height, initialSamples = 2)
     renderer.setRenderTarget(sceneTarget);
     renderer.clear();
     renderer.render(scene, camera);
+    lastSceneCalls = renderer.info.render.calls;
+    lastSceneTriangles = renderer.info.render.triangles;
 
     // 2) Downsample anti-flicker area-averaged log-luminance
     logLumMat.uniforms.tScene.value = sceneTarget.texture;
@@ -647,6 +651,10 @@ export function createPostProcessor(renderer, width, height, initialSamples = 2)
     compositeMat.dispose();
   }
 
+  function getStats() {
+    return { calls: lastSceneCalls, triangles: lastSceneTriangles };
+  }
+
   return {
     get sceneTarget() {
       return sceneTarget;
@@ -655,6 +663,7 @@ export function createPostProcessor(renderer, width, height, initialSamples = 2)
     setSize,
     setSamples,
     getExposure,
+    getStats,
     setConfig,
     dispose,
   };

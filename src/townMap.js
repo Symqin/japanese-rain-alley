@@ -50,12 +50,48 @@ export const WALK_RECTS = [
   { name: 'East Pocket Park', xMin: EAST_AVE_X + 2.8, xMax: 55.0, zMin: -41.5, zMax: -27.0, yBase: 0.04 },
 ];
 
-// Parked cars as solid obstacle boxes so the player smoothly walks around them
+// Solid obstacle boxes (cars, park trees, benches, streetlamp, shrine pillars) so player walks smoothly around them
 const OBSTACLES = [
   // Main alley car (parked slightly right around s = 44 so player can pass on left!)
   { cx: 3.1, cz: -44.0, rx: 1.05, rz: 2.35 },
   // East Avenue parked car
   { cx: EAST_AVE_X + 1.6, cz: -38.5, rx: 1.15, rz: 2.45 },
+  // Sakura Pocket Park trees, benches & central lamp
+  { cx: 54.2, cz: -39.2, rx: 0.72, rz: 0.72 },
+  { cx: 54.5, cz: -28.8, rx: 0.72, rz: 0.72 },
+  { cx: 46.8, cz: -39.5, rx: 0.70, rz: 0.70 },
+  { cx: 49.5, cz: -34.2, rx: 0.34, rz: 0.34 },
+  { cx: 53.2, cz: -38.5, rx: 0.45, rz: 0.98 },
+  { cx: 53.2, cz: -34.0, rx: 0.45, rz: 0.98 },
+  { cx: 53.2, cz: -29.5, rx: 0.45, rz: 0.98 },
+  // Park border hedges & azalea cluster
+  { cx: 50.2, cz: -41.4, rx: 5.8, rz: 0.52 },
+  { cx: 50.2, cz: -27.0, rx: 5.8, rz: 0.52 },
+  { cx: 46.2, cz: -28.5, rx: 0.85, rz: 0.85 },
+  // Inari Shrine Torii pillars (±2.15, -71.5), stone toro lanterns (±3.6, -74.5 / -79.0) & flanking bushes
+  { cx: BRIDGE_X - 2.15, cz: -71.5, rx: 0.38, rz: 0.38 },
+  { cx: BRIDGE_X + 2.15, cz: -71.5, rx: 0.38, rz: 0.38 },
+  { cx: BRIDGE_X - 3.6, cz: -74.5, rx: 0.42, rz: 0.42 },
+  { cx: BRIDGE_X + 3.6, cz: -74.5, rx: 0.42, rz: 0.42 },
+  { cx: BRIDGE_X - 3.6, cz: -79.0, rx: 0.42, rz: 0.42 },
+  { cx: BRIDGE_X + 3.6, cz: -79.0, rx: 0.42, rz: 0.42 },
+  { cx: BRIDGE_X - 5.2, cz: -76.5, rx: 1.15, rz: 1.15 },
+  { cx: BRIDGE_X + 5.2, cz: -76.5, rx: 1.15, rz: 1.15 },
+  { cx: BRIDGE_X - 6.8, cz: -82.5, rx: 1.05, rz: 1.05 },
+  { cx: BRIDGE_X + 6.8, cz: -82.5, rx: 1.05, rz: 1.05 },
+  { cx: BRIDGE_X - 7.4, cz: -71.2, rx: 3.15, rz: 0.55 },
+  { cx: BRIDGE_X + 7.4, cz: -71.2, rx: 3.15, rz: 0.55 },
+  // New floraCraft solid tree trunks inside Pocket Park & Shrine Plaza edges
+  { cx: 49.5, cz: -40.5, rx: 0.62, rz: 0.62 },
+  { cx: -4.2, cz: -72.2, rx: 0.62, rz: 0.62 },
+  { cx: -23.8, cz: -72.2, rx: 0.62, rz: 0.62 },
+  { cx: -23.5, cz: -83.0, rx: 0.62, rz: 0.62 },
+  { cx: -4.6, cz: -82.8, rx: 0.62, rz: 0.62 },
+  // Inari Shrine Chozuya Pavilion, Ema Rack & Twin Kitsune Fox Pedestals (well outside center path x in [-17.5, -10.5])
+  { cx: -7.2, cz: -75.5, rx: 1.55, rz: 1.35 },
+  { cx: -20.5, cz: -76.0, rx: 1.30, rz: 0.75 },
+  { cx: -18.15, cz: -73.0, rx: 0.62, rz: 0.62 },
+  { cx: -9.85, cz: -73.0, rx: 0.62, rz: 0.62 },
 ];
 
 function hitsObstacle(x, z) {

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { createExtraBuildingTextures } from './extraBuildingTextures.js';
 
 // ---------------------------------------------------------------------------
 // Deterministic PRNG & Fast Tileable Noise Primitives
@@ -2465,6 +2466,7 @@ export function createProceduralTextures(renderer) {
   const foliagePine = generateFoliagePine(maxAniso);
   const foliageBroadleaf = generateFoliageBroadleaf(maxAniso);
   const glowSprite = generateGlowSprite(maxAniso);
+  const extraBuildings = createExtraBuildingTextures(renderer);
 
   return {
     asphalt,
@@ -2475,6 +2477,10 @@ export function createProceduralTextures(renderer) {
     woodPlankAged,
     tileWallWarm,
     tileWallSlate,
+    corrugatedMetal: extraBuildings.corrugatedMetal,
+    namakoWall: extraBuildings.namakoWall,
+    shopShutter: extraBuildings.shopShutter,
+    stoneMasonry: extraBuildings.stoneMasonry,
     concreteBlock,
     kawaraTile,
     concreteGutter,
